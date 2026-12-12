@@ -44,9 +44,53 @@ var guestRoutes = map[string]bool{
 	"GET /api/metrics/label/{name}/values": true,
 }
 
+// viewerRoutes is all the viewer role may use: the Observe pages (hosts, logs,
+// traces, frontend, agent runs) and dashboards, plus their own profile and
+// tokens. Alerts, investigations, runbooks, maintenance and settings are for
+// editors and admins. A route missing from it is refused.
+var viewerRoutes = map[string]bool{
+	"GET /":                 true,
+	"GET /healthz":          true,
+	"GET /api/version":      true,
+	"GET /api/setup":        true,
+	"POST /api/login":       true,
+	"POST /api/guest/login": true,
+	"POST /api/logout":      true,
+
+	"GET /api/me":                  true,
+	"PUT /api/me":                  true,
+	"POST /api/me/password":        true,
+	"GET /api/me/sessions":         true,
+	"DELETE /api/me/sessions/{id}": true,
+	"GET /api/me/tokens":           true,
+	"POST /api/me/tokens":          true,
+	"DELETE /api/me/tokens/{id}":   true,
+	"POST /mcp":                    true, // each tool's call is checked on its own
+	"GET /mcp":                     true,
+	"DELETE /mcp":                  true,
+
+	"GET /api/hosts":                             true,
+	"GET /api/hosts/{name}/power":                true,
+	"GET /api/hosts/{name}/pods":                 true,
+	"GET /api/dashboards":                        true,
+	"GET /api/dashboards/{id}":                   true,
+	"GET /api/frontend":                          true,
+	"GET /api/frontend/{app}":                    true,
+	"GET /api/metrics/label/{name}/values":       true,
+	"GET /api/traces/services/{name}/operations": true,
+	"GET /api/traces/trace/{id}":                 true,
+}
+
 func init() {
 	for name := range metricsPaths {
 		guestRoutes["GET /api/metrics/"+name] = true
+		viewerRoutes["GET /api/metrics/"+name] = true
+	}
+	for name := range logsPaths {
+		viewerRoutes["GET /api/logs/"+name] = true
+	}
+	for name := range tracesPaths {
+		viewerRoutes["GET /api/traces/"+name] = true
 	}
 }
 
@@ -63,6 +107,18 @@ func guestOnly(r *http.Request) bool {
 func isGuest(r *http.Request) bool {
 	u, ok := current(r)
 	return guestOnly(r) || ok && u.Role == users.Guest
+}
+
+// routesFor is the only routes r may use, by who's asking; nil when its role
+// isn't limited to a list (editors and admins, or nobody signed in yet).
+func routesFor(r *http.Request) (map[string]bool, string) {
+	if isGuest(r) {
+		return guestRoutes, "guests can't see this"
+	}
+	if u, ok := current(r); ok && u.Role == users.Viewer {
+		return viewerRoutes, "this needs the editor role"
+	}
+	return nil, ""
 }
 
 // GuestOnly serves h to the public guest listener. Requests there can only be

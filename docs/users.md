@@ -5,8 +5,8 @@ their role.
 
 | Role | Can |
 |---|---|
-| viewer | see everything |
-| editor | also acknowledge, take, forward and annotate alerts, silence, set maintenance and run rules |
+| viewer | see the Observe pages: hosts, logs, traces, frontend, agent runs, and dashboards |
+| editor | also see alerts, investigations, runbooks, maintenance and storage; acknowledge, take, forward and annotate alerts, silence, set maintenance and run rules |
 | admin | also manage users and teams |
 
 ## The first admin

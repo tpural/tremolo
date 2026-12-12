@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router";
 import { KindBadge, sleepNote, sleeping, STATE, untilNote } from "../components/HostTiles";
 import { PanelGrid } from "../components/PanelGrid";
 import { PodTable } from "../components/PodTable";
-import { api, type Host, type Power } from "../lib/api";
+import { api, can, type Host, type Power } from "../lib/api";
 import { ago, duration, formatValue } from "../lib/format";
 import { useHosts, useMe, useRange } from "../lib/hooks";
 import { button, message, PageHeader, SectionHeader, skeleton } from "../components/ui";
@@ -14,7 +14,8 @@ export function HostPage() {
   const { name = "" } = useParams();
   const hosts = useHosts();
   const range = useRange();
-  const guest = useMe().data?.role === "guest";
+  const role = useMe().data?.role;
+  const guest = role === "guest";
   const dash = useQuery({ queryKey: ["dashboard", "host"], queryFn: ({ signal }) => api.dashboard("host", signal) });
   const node = hosts.data?.find((n) => n.name === name);
   const s = node ? STATE[node.state] : undefined;
@@ -62,7 +63,7 @@ export function HostPage() {
             {node.details?.group ? ` (group ${node.details.group})` : ""}. It wakes when it's needed; charts show a gap while it sleeps.
           </p>
         )}
-        {node && <Maintenance host={node} />}
+        {node && <Maintenance host={node} editor={can(role, "editor")} />}
       </div>
       {node?.kind === "kubernetes" && node.state !== "off" && <PodTable host={name} />}
       <PowerHistory host={name} />
@@ -195,7 +196,7 @@ const DURATIONS: { label: string; hours?: number }[] = [
 ];
 
 /** Maintenance shows a host's maintenance window and lets a person start or end one. */
-function Maintenance({ host }: { host: Host }) {
+function Maintenance({ host, editor }: { host: Host; editor: boolean }) {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [hours, setHours] = useState<number | undefined>(1);
@@ -220,7 +221,7 @@ function Maintenance({ host }: { host: Host }) {
           In maintenance {manual ? untilNote(host.until) : `(${host.reason || host.stateBy})`}
           {manual && host.reason ? `: ${host.reason}` : ""}.
         </span>
-        {manual && (
+        {manual && editor && (
           <button
             type="button"
             className="ml-auto rounded-md border border-line px-2 py-0.5 text-xs hover:border-accent"
@@ -233,6 +234,7 @@ function Maintenance({ host }: { host: Host }) {
       </div>
     );
   }
+  if (!editor) return null;
   if (!open) {
     return (
       <div className="mt-3 flex flex-wrap items-center gap-3">

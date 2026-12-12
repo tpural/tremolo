@@ -59,13 +59,13 @@ func TestRunbooks(t *testing.T) {
 	if code, _ := do(edSec, "POST", "/api/runbooks", `{"id":"Bad!","title":"x"}`); code != 400 {
 		t.Errorf("bad id = %d", code)
 	}
-	if code, body := do(viSec, "GET", "/api/runbooks?rule=backup-stale", ""); code != 200 || !strings.Contains(body, "restore-the-database") {
+	if code, body := do(edSec, "GET", "/api/runbooks?rule=backup-stale", ""); code != 200 || !strings.Contains(body, "restore-the-database") {
 		t.Errorf("by rule = %d %s", code, body)
 	}
-	if code, body := do(viSec, "GET", "/api/runbooks/restore-the-database/markdown", ""); code != 200 || body != "# Restore\n\nScale to 0.\n" {
+	if code, body := do(edSec, "GET", "/api/runbooks/restore-the-database/markdown", ""); code != 200 || body != "# Restore\n\nScale to 0.\n" {
 		t.Errorf("markdown = %d %q", code, body)
 	}
-	if code, body := do(viSec, "GET", "/api/alerts", ""); code != 200 || !strings.Contains(body, `"runbooks":{"backup-stale":["restore-the-database"]}`) {
+	if code, body := do(edSec, "GET", "/api/alerts", ""); code != 200 || !strings.Contains(body, `"runbooks":{"backup-stale":["restore-the-database"]}`) {
 		t.Errorf("alerts = %d %s", code, body)
 	}
 
@@ -93,7 +93,7 @@ func TestRunbooks(t *testing.T) {
 			t.Errorf("runbook body lacks %q:\n%s", want, got.Body)
 		}
 	}
-	if code, body := do(viSec, "GET", "/api/alerts/history", ""); code != 200 || !strings.Contains(body, `"fix":"False alarm`) {
+	if code, body := do(edSec, "GET", "/api/alerts/history", ""); code != 200 || !strings.Contains(body, `"fix":"False alarm`) {
 		t.Errorf("history = %d %s", code, body)
 	}
 	if code, _ := do(edSec, "POST", "/api/alerts/history/999/fix", `{"fix":"x"}`); code != 404 {

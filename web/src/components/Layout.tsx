@@ -27,7 +27,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, can } from "../lib/api";
+import { api, can, type Role } from "../lib/api";
 import { useAlerts, useDashboards, useFrontendApps, useMe, useRange, useRunbookProposals, useTheme, useVersion } from "../lib/hooks";
 import { LONG, RANGES, usesRange } from "../lib/time";
 import { ThemeContext } from "./theme";
@@ -40,6 +40,23 @@ function navClass({ isActive }: { isActive: boolean }) {
 /** guestPage reports whether a guest may open a page: hosts, dashboards, alerts and maintenance. */
 export function guestPage(pathname: string) {
   return pathname === "/" || /^\/(hosts|d)\/[^/]+\/?$/.test(pathname) || /^\/(alerts|maintenance)\/?$/.test(pathname);
+}
+
+/** viewerPage reports whether a viewer may open a page: the Observe pages, dashboards and their profile. */
+export function viewerPage(pathname: string) {
+  return (
+    pathname === "/" ||
+    /^\/(hosts|d|traces|frontend)\/[^/]+\/?$/.test(pathname) ||
+    /^\/agents\/runs(\/[^/]+)?\/?$/.test(pathname) ||
+    /^\/(logs|traces|frontend|profile)\/?$/.test(pathname)
+  );
+}
+
+/** pageFor is whether role may open a page; editors and admins may open any. */
+export function pageFor(role: Role | undefined, pathname: string) {
+  if (role === "guest") return guestPage(pathname);
+  if (role === "viewer") return viewerPage(pathname);
+  return true;
 }
 
 /** Layout is the signed-in app: everything but signing in and ack links. */
@@ -126,7 +143,7 @@ function App() {
   const range = useRange();
   const loc = useLocation();
   const version = useVersion();
-  const alerts = useAlerts();
+  const alerts = useAlerts(me.data?.role !== "viewer");
   // Info alerts stay on the Alerts page; only warn and page show in the nav.
   const firing = (alerts.data?.alerts ?? []).filter((a) => a.state === "firing" && !a.silenced && !a.acked && a.severity !== "info");
   const loud = firing.some((a) => a.severity === "page");
@@ -191,7 +208,7 @@ function App() {
       )}
     </>
   );
-  const respond = version.data?.alerts && (
+  const respond = version.data?.alerts && me.data?.role !== "viewer" && (
     <>
       <NavLink to="/alerts" className={navClass}>
         <Bell className="size-4" /> Alerts {badge}
@@ -370,7 +387,11 @@ function App() {
             </nav>
           </header>
           <main key={loc.pathname} className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 md:px-6">
-            {guest && !guestPage(loc.pathname) ? <p className="text-muted">This page isn't part of the guest view.</p> : <Outlet />}
+            {pageFor(me.data?.role, loc.pathname) ? (
+              <Outlet />
+            ) : (
+              <p className="text-muted">{guest ? "This page isn't part of the guest view." : "This page needs the editor role."}</p>
+            )}
           </main>
         </div>
       </div>

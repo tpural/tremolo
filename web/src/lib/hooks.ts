@@ -23,8 +23,8 @@ export function useHosts() {
   return useQuery({ queryKey: ["hosts"], queryFn: ({ signal }) => api.hosts(signal), refetchInterval: 15_000 });
 }
 
-export function useAlerts() {
-  return useQuery({ queryKey: ["alerts"], queryFn: ({ signal }) => api.alerts(signal), refetchInterval: 15_000, retry: false });
+export function useAlerts(enabled = true) {
+  return useQuery({ enabled, queryKey: ["alerts"], queryFn: ({ signal }) => api.alerts(signal), refetchInterval: 15_000, retry: false });
 }
 
 /** useRunbookProposals are agents' runbook edits waiting for a person. */

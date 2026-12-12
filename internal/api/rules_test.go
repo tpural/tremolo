@@ -64,10 +64,10 @@ func TestRuleEditor(t *testing.T) {
 	if code, body := do(edSec, "PUT", "/api/alerts/rules/host-down", `{"source":"def nope(:"}`); code != 400 || !strings.Contains(body, "error") {
 		t.Errorf("broken rule = %d %s", code, body)
 	}
-	if code, body := do(viSec, "GET", "/api/alerts/rules/x-high/versions", ""); code != 200 || !strings.Contains(body, `"author":"ed"`) {
+	if code, body := do(edSec, "GET", "/api/alerts/rules/x-high/versions", ""); code != 200 || !strings.Contains(body, `"author":"ed"`) {
 		t.Errorf("versions = %d %s", code, body)
 	}
-	if code, body := do(viSec, "GET", "/api/alerts/rules/x-high/versions/1", ""); code != 200 || !strings.Contains(body, "metric('x')") {
+	if code, body := do(edSec, "GET", "/api/alerts/rules/x-high/versions/1", ""); code != 200 || !strings.Contains(body, "metric('x')") {
 		t.Errorf("version 1 = %d %s", code, body)
 	}
 	replay, _ := json.Marshal(map[string]any{"source": "def check(now):\n    if metric('x') > 5:\n        return alert('x is high')\n", "hours": 1})
