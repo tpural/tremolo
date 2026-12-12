@@ -30,14 +30,18 @@ func current(r *http.Request) (users.User, bool) {
 
 // identify finds who a request is from: an API token or a session cookie,
 // returning the token too when there's one.
-func identify(dir *users.Directory, r *http.Request) (users.User, *users.Token, bool) {
+func identify(dir *users.Directory, guestPassword string, r *http.Request) (users.User, *users.Token, bool) {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		u, t, ok := dir.TokenAuth(strings.TrimPrefix(h, "Bearer "))
 		return u, &t, ok
 	}
 	if c, err := r.Cookie(SessionCookie); err == nil {
-		u, ok := dir.Session(c.Value)
-		return u, nil, ok
+		if u, ok := dir.Session(c.Value); ok {
+			return u, nil, true
+		}
+	}
+	if c, err := r.Cookie(GuestCookie); err == nil && validGuest(guestPassword, c.Value, time.Now()) {
+		return guestUser, nil, true
 	}
 	return users.User{}, nil, false
 }
@@ -49,7 +53,7 @@ func public(r *http.Request) bool {
 	switch {
 	case !strings.HasPrefix(p, "/api/"):
 		return true
-	case p == "/api/login", p == "/api/setup", p == "/api/version", strings.HasPrefix(p, "/api/ack/"):
+	case p == "/api/login", p == "/api/setup", p == "/api/version", p == "/api/guest/login", strings.HasPrefix(p, "/api/ack/"):
 		return true
 	}
 	return false
@@ -57,13 +61,13 @@ func public(r *http.Request) bool {
 
 // authenticate requires a signed-in user for the API, and refuses requests
 // that change things from another site.
-func authenticate(dir *users.Directory, next http.Handler) http.Handler {
+func authenticate(dir *users.Directory, guestPassword string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && !sameOrigin(r) {
 			apiError(w, http.StatusForbidden, "cross-site request refused")
 			return
 		}
-		u, t, ok := identify(dir, r)
+		u, t, ok := identify(dir, guestPassword, r)
 		if ok {
 			ctx := context.WithValue(r.Context(), ctxKey{}, u)
 			if t != nil {
@@ -240,8 +244,10 @@ func userRoutes(mux *http.ServeMux, opts Options) {
 		if c, err := r.Cookie(SessionCookie); err == nil {
 			dir.Logout(c.Value)
 		}
-		//nolint:gosec // Secure follows the request's scheme
-		http.SetCookie(w, &http.Cookie{Name: SessionCookie, Path: "/", MaxAge: -1, HttpOnly: true, Secure: secure(r), SameSite: http.SameSiteLaxMode})
+		for _, name := range []string{SessionCookie, GuestCookie} {
+			//nolint:gosec // Secure follows the request's scheme
+			http.SetCookie(w, &http.Cookie{Name: name, Path: "/", MaxAge: -1, HttpOnly: true, Secure: secure(r), SameSite: http.SameSiteLaxMode})
+		}
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /api/me", func(w http.ResponseWriter, r *http.Request) {

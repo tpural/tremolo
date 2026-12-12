@@ -28,8 +28,9 @@ export function useAlerts() {
 }
 
 /** useRunbookProposals are agents' runbook edits waiting for a person. */
-export function useRunbookProposals() {
+export function useRunbookProposals(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["runbook-proposals"],
     queryFn: ({ signal }) => api.runbookProposals(signal),
     refetchInterval: 60_000,
@@ -43,8 +44,8 @@ export function useMe() {
 }
 
 /** useFrontendApps lists the browser apps sending data; the Frontend tab shows once there's one. */
-export function useFrontendApps() {
-  return useQuery({ queryKey: ["frontend"], queryFn: ({ signal }) => api.frontend(signal), staleTime: 60_000, retry: false });
+export function useFrontendApps(enabled = true) {
+  return useQuery({ enabled, queryKey: ["frontend"], queryFn: ({ signal }) => api.frontend(signal), staleTime: 60_000, retry: false });
 }
 
 export function useDashboards() {
@@ -83,10 +84,11 @@ export function useVersion() {
 /** useOpenInvestigations is the agents' open work, when agents are on. */
 export function useOpenInvestigations() {
   const version = useVersion();
+  const guest = useMe().data?.role === "guest";
   return useQuery({
     queryKey: ["investigations", "open,escalated"],
     queryFn: ({ signal }) => api.investigations({ status: "open,escalated" }, signal),
-    enabled: Boolean(version.data?.agents),
+    enabled: Boolean(version.data?.agents) && !guest,
     refetchInterval: 15_000,
   });
 }

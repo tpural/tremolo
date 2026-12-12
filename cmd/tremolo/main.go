@@ -58,6 +58,7 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	fset := flag.NewFlagSet("tremolo", flag.ExitOnError)
 	listen := fset.String("listen", ":8080", "address to serve the UI and API on")
+	guestListen := fset.String("guest-listen", "", "address serving only guests, for a public hostname; needs $TREMOLO_GUEST_PASSWORD (empty to disable)")
 	ingestListen := fset.String("ingest-listen", ":4318", "address for OTLP/HTTP, Prometheus remote write and Loki push (empty to disable)")
 	grpcListen := fset.String("grpc-listen", ":4317", "address for OTLP/gRPC (empty to disable)")
 	tokensFile := fset.String("ingest-tokens-file", "", "YAML map of sender name to bearer token; without it, ingest is open")
@@ -312,11 +313,16 @@ func run(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	guestPassword := os.Getenv("TREMOLO_GUEST_PASSWORD")
+	if *guestListen != "" && guestPassword == "" {
+		return errors.New("--guest-listen needs $TREMOLO_GUEST_PASSWORD, the password guests share")
+	}
 	opts := api.Options{
-		Agents:     work,
-		Coverage:   cover,
-		Frontend:   &frontend.Source{MetricsURL: mURL, Client: &http.Client{Transport: transport, Timeout: 30 * time.Second}, Config: apps},
-		MetricsURL: mURL, LogsURL: lURL, TracesURL: tURL, Dashboards: store, UI: ui,
+		GuestPassword: guestPassword,
+		Agents:        work,
+		Coverage:      cover,
+		Frontend:      &frontend.Source{MetricsURL: mURL, Client: &http.Client{Transport: transport, Timeout: 30 * time.Second}, Config: apps},
+		MetricsURL:    mURL, LogsURL: lURL, TracesURL: tURL, Dashboards: store, UI: ui,
 		Hosts:       hostList,
 		HostHistory: hostHistory,
 		Maintenance: maintenance,
@@ -339,10 +345,14 @@ func run(ctx context.Context, args []string) error {
 		},
 	}
 	log.Info("starting", "version", version, "listen", *listen, "ingest", *ingestListen, "grpc", *grpcListen,
-		"tokens", len(tokens), "metrics", mURL, "logs", lURL, "traces", *tracesURL, "dashboards", len(store.List()), "providers", providerNames(providers), "data", *dataDir, "heartbeat", beat != nil, "backups", *backupDir)
+		"guest", *guestListen, "tokens", len(tokens), "metrics", mURL, "logs", lURL, "traces", *tracesURL, "dashboards", len(store.List()), "providers", providerNames(providers), "data", *dataDir, "heartbeat", beat != nil, "backups", *backupDir)
 
 	// No write timeout on the UI: log tails stream for as long as the browser stays.
-	servers := []*http.Server{{Addr: *listen, Handler: api.New(opts), ReadHeaderTimeout: 10 * time.Second}}
+	handler := api.New(opts)
+	servers := []*http.Server{{Addr: *listen, Handler: handler, ReadHeaderTimeout: 10 * time.Second}}
+	if *guestListen != "" {
+		servers = append(servers, &http.Server{Addr: *guestListen, Handler: api.GuestOnly(handler), ReadHeaderTimeout: 10 * time.Second})
+	}
 	if *ingestListen != "" {
 		servers = append(servers, &http.Server{Addr: *ingestListen, Handler: gw.Handler(), ReadHeaderTimeout: 10 * time.Second})
 	}

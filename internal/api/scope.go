@@ -139,6 +139,12 @@ func allowed(s *users.Scope, pattern string) bool {
 // by one while agents are paused.
 func guard(mux *http.ServeMux, next http.Handler, ag *agents.Service) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isGuest(r) {
+			if _, pattern := mux.Handler(r); !guestRoutes[pattern] {
+				apiError(w, http.StatusForbidden, "guests can't see this")
+				return
+			}
+		}
 		if s := scope(r); s != nil {
 			if _, pattern := mux.Handler(r); !allowed(s, pattern) {
 				msg := "this token isn't allowed to do that"

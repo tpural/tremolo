@@ -7,13 +7,14 @@ import { PanelGrid } from "../components/PanelGrid";
 import { PodTable } from "../components/PodTable";
 import { api, type Host, type Power } from "../lib/api";
 import { ago, duration, formatValue } from "../lib/format";
-import { useHosts, useRange } from "../lib/hooks";
+import { useHosts, useMe, useRange } from "../lib/hooks";
 import { button, message, PageHeader, SectionHeader, skeleton } from "../components/ui";
 
 export function HostPage() {
   const { name = "" } = useParams();
   const hosts = useHosts();
   const range = useRange();
+  const guest = useMe().data?.role === "guest";
   const dash = useQuery({ queryKey: ["dashboard", "host"], queryFn: ({ signal }) => api.dashboard("host", signal) });
   const node = hosts.data?.find((n) => n.name === name);
   const s = node ? STATE[node.state] : undefined;
@@ -65,7 +66,7 @@ export function HostPage() {
       </div>
       {node?.kind === "kubernetes" && node.state !== "off" && <PodTable host={name} />}
       <PowerHistory host={name} />
-      <StateHistory host={name} />
+      {!guest && <StateHistory host={name} />}
       {dash.data && <PanelGrid panels={dash.data.panels} vars={{ host: name }} rangeSeconds={range.seconds} />}
     </div>
   );
