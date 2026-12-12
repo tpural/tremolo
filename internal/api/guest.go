@@ -21,9 +21,9 @@ const GuestCookie = "tremolo_guest"
 // guestUser is who a guest is signed in as.
 var guestUser = users.User{Name: "guest", DisplayName: "Guest", Role: users.Guest}
 
-// guestRoutes is all a guest may use: a read-only view of hosts, alerts,
-// maintenance and dashboards. A route missing from it is refused, so new
-// routes stay closed to guests until listed.
+// guestRoutes is all a guest may use: a read-only view of hosts, logs,
+// traces, agent runs, alerts, investigations, runbooks and dashboards. A route
+// missing from it is refused, so new routes stay closed to guests until listed.
 var guestRoutes = map[string]bool{
 	"GET /":                 true,
 	"GET /healthz":          true,
@@ -36,12 +36,20 @@ var guestRoutes = map[string]bool{
 	"GET /api/hosts/{name}/power": true,
 	"GET /api/hosts/{name}/pods":  true,
 	"GET /api/alerts":             true,
-	"GET /api/maintenance":        true,
-	"GET /api/calendar":           true,
 	"GET /api/dashboards":         true,
 	"GET /api/dashboards/{id}":    true,
 
-	"GET /api/metrics/label/{name}/values": true,
+	"GET /api/investigations":         true,
+	"GET /api/investigations/{id}":    true,
+	"GET /api/runbooks":               true,
+	"GET /api/runbooks/{id}":          true,
+	"GET /api/runbooks/{id}/markdown": true,
+	"GET /api/runbooks/{id}/versions": true,
+	"GET /api/runbooks/proposals":     true,
+
+	"GET /api/metrics/label/{name}/values":       true,
+	"GET /api/traces/services/{name}/operations": true,
+	"GET /api/traces/trace/{id}":                 true,
 }
 
 // viewerRoutes is all the viewer role may use: the Observe pages (hosts, logs,
@@ -87,9 +95,11 @@ func init() {
 		viewerRoutes["GET /api/metrics/"+name] = true
 	}
 	for name := range logsPaths {
+		guestRoutes["GET /api/logs/"+name] = true
 		viewerRoutes["GET /api/logs/"+name] = true
 	}
 	for name := range tracesPaths {
+		guestRoutes["GET /api/traces/"+name] = true
 		viewerRoutes["GET /api/traces/"+name] = true
 	}
 }

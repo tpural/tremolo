@@ -31,9 +31,9 @@ If every admin is locked out, set `$TREMOLO_ADMIN_PASSWORD` and start tremolo on
 
 To show friends the homelab without an account each, set `$TREMOLO_GUEST_PASSWORD` (the chart's
 `auth.guest.passwordSecret`). Guests sign in with just that password, from **Sign in as a guest**,
-and see a read-only view: hosts and their power history, current alerts, maintenance and
-dashboards. Logs, traces, runbooks, investigations and settings stay hidden, and the alerts leave
-out who was told, notes and acknowledge links. Guests can't make tokens or change anything. The
+and see a read-only view: hosts and their power history, logs, traces, agent runs, current
+alerts, investigations, runbooks and dashboards. Maintenance, storage, agent controls and settings
+stay hidden, and the alerts leave out who was told, notes and acknowledge links. Guests can't make tokens or change anything. The
 server refuses every other route for them, not just the UI.
 
 Changing the password signs every guest out. Ten wrong passwords in a minute, from anyone, pause

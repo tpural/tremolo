@@ -84,11 +84,10 @@ export function useVersion() {
 /** useOpenInvestigations is the agents' open work, when agents are on. */
 export function useOpenInvestigations() {
   const version = useVersion();
-  const guest = useMe().data?.role === "guest";
   return useQuery({
     queryKey: ["investigations", "open,escalated"],
     queryFn: ({ signal }) => api.investigations({ status: "open,escalated" }, signal),
-    enabled: Boolean(version.data?.agents) && !guest,
+    enabled: Boolean(version.data?.agents),
     refetchInterval: 15_000,
   });
 }
