@@ -15,7 +15,6 @@ export function HostPage() {
   const hosts = useHosts();
   const range = useRange();
   const role = useMe().data?.role;
-  const guest = role === "guest";
   const dash = useQuery({ queryKey: ["dashboard", "host"], queryFn: ({ signal }) => api.dashboard("host", signal) });
   const node = hosts.data?.find((n) => n.name === name);
   const s = node ? STATE[node.state] : undefined;
@@ -67,7 +66,7 @@ export function HostPage() {
       </div>
       {node?.kind === "kubernetes" && node.state !== "off" && <PodTable host={name} />}
       <PowerHistory host={name} />
-      {!guest && <StateHistory host={name} />}
+      <StateHistory host={name} />
       {dash.data && <PanelGrid panels={dash.data.panels} vars={{ host: name }} rangeSeconds={range.seconds} />}
     </div>
   );

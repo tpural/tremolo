@@ -37,9 +37,14 @@ function navClass({ isActive }: { isActive: boolean }) {
   return `flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${isActive ? "bg-panel-2 text-fg font-medium" : "text-muted hover:text-fg"}`;
 }
 
-/** guestPage reports whether a guest may open a page: hosts, dashboards, alerts and maintenance. */
+/** guestPage reports whether a guest may open a page: hosts, logs, traces, agent runs, alerts, investigations, runbooks and dashboards. */
 export function guestPage(pathname: string) {
-  return pathname === "/" || /^\/(hosts|d)\/[^/]+\/?$/.test(pathname) || /^\/(alerts|maintenance)\/?$/.test(pathname);
+  return (
+    pathname === "/" ||
+    /^\/(hosts|d|traces|investigations|runbooks)\/[^/]+\/?$/.test(pathname) ||
+    /^\/agents\/runs(\/[^/]+)?\/?$/.test(pathname) ||
+    /^\/(logs|traces|alerts|investigations|runbooks)\/?$/.test(pathname)
+  );
 }
 
 /** viewerPage reports whether a viewer may open a page: the Observe pages, dashboards and their profile. */
@@ -186,12 +191,10 @@ function App() {
       <NavLink to={keep("/")} end className={navClass}>
         <Server className="size-4" /> Hosts
       </NavLink>
-      {!guest && (
-        <NavLink to={keep("/logs")} className={navClass}>
-          <ScrollText className="size-4" /> Logs
-        </NavLink>
-      )}
-      {!guest && version.data?.traces && (
+      <NavLink to={keep("/logs")} className={navClass}>
+        <ScrollText className="size-4" /> Logs
+      </NavLink>
+      {version.data?.traces && (
         <NavLink to={keep("/traces")} className={navClass}>
           <Waypoints className="size-4" /> Traces
         </NavLink>
@@ -201,7 +204,7 @@ function App() {
           <Globe className="size-4" /> Frontend
         </NavLink>
       )}
-      {!guest && version.data?.agents && version.data?.traces && (
+      {version.data?.agents && version.data?.traces && (
         <NavLink to="/agents/runs" className={navClass}>
           <Bot className="size-4" /> Agents
         </NavLink>
@@ -213,24 +216,24 @@ function App() {
       <NavLink to="/alerts" className={navClass}>
         <Bell className="size-4" /> Alerts {badge}
       </NavLink>
-      {!guest && version.data?.agents && (
+      {version.data?.agents && (
         <NavLink to="/investigations" className={navClass}>
           <Bot className="size-4" /> Investigations
         </NavLink>
       )}
+      <NavLink to="/runbooks" className={navClass}>
+        <BookOpen className="size-4" /> Runbooks
+        {proposals > 0 && (
+          <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-semibold text-on-accent" title="Agent edits waiting for approval">
+            {proposals}
+          </span>
+        )}
+      </NavLink>
       {!guest && (
-        <NavLink to="/runbooks" className={navClass}>
-          <BookOpen className="size-4" /> Runbooks
-          {proposals > 0 && (
-            <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-semibold text-on-accent" title="Agent edits waiting for approval">
-              {proposals}
-            </span>
-          )}
+        <NavLink to="/maintenance" className={navClass}>
+          <Wrench className="size-4" /> Maintenance
         </NavLink>
       )}
-      <NavLink to="/maintenance" className={navClass}>
-        <Wrench className="size-4" /> Maintenance
-      </NavLink>
     </>
   );
   const configure = (editor || admin) && (

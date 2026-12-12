@@ -245,10 +245,6 @@ func New(opts Options) http.Handler {
 	}
 	if e := opts.Alerts; e != nil {
 		mux.HandleFunc("GET /api/alerts", func(w http.ResponseWriter, r *http.Request) {
-			if isGuest(r) {
-				writeJSON(w, forGuest(e.Snapshot()))
-				return
-			}
 			out := struct {
 				alerts.Snapshot
 				Heartbeat *heartbeat.Status `json:"heartbeat,omitempty"`
@@ -257,6 +253,11 @@ func New(opts Options) http.Handler {
 			}{Snapshot: e.Snapshot()}
 			if opts.Runbooks != nil {
 				out.Runbooks = opts.Runbooks.ByRule()
+			}
+			if isGuest(r) {
+				out.Snapshot = forGuest(out.Snapshot)
+				writeJSON(w, out)
+				return
 			}
 			if opts.Heartbeat != nil {
 				st := opts.Heartbeat.Status()
