@@ -134,7 +134,8 @@ export interface AuditEntry {
   via?: string;
 }
 
-export type Role = "viewer" | "editor" | "admin";
+/** guest is the shared guest sign-in, below viewer; it's never an account's role. */
+export type Role = "guest" | "viewer" | "editor" | "admin";
 
 export interface Contact {
   channel: string;
@@ -198,7 +199,7 @@ export interface Token {
 
 /** can reports whether a role includes at least another. */
 export function can(role: Role | undefined, want: Role) {
-  const order: Role[] = ["viewer", "editor", "admin"];
+  const order: Role[] = ["guest", "viewer", "editor", "admin"];
   return role !== undefined && order.indexOf(role) >= order.indexOf(want);
 }
 
@@ -578,7 +579,8 @@ export const api = {
   frontendDashboard: (app: string, signal?: AbortSignal) => get<Dashboard>(`/api/frontend/${encodeURIComponent(app)}`, undefined, signal),
   dashboards: (signal?: AbortSignal) => get<DashboardSummary[]>("/api/dashboards", undefined, signal),
   dashboard: (id: string, signal?: AbortSignal) => get<Dashboard>(`/api/dashboards/${encodeURIComponent(id)}`, undefined, signal),
-  version: () => get<{ version: string; traces?: boolean; alerts?: boolean; agents?: boolean }>("/api/version"),
+  version: () =>
+    get<{ version: string; traces?: boolean; alerts?: boolean; agents?: boolean; guest?: boolean; guestOnly?: boolean }>("/api/version"),
   alerts: (signal?: AbortSignal) => get<AlertsSnapshot>("/api/alerts", undefined, signal),
   silence: (rule: string, key: string | undefined, until: string, note = "") =>
     request<Silence>("POST", "/api/alerts/silences", { rule, key: key ?? "", until, note }),
@@ -595,6 +597,7 @@ export const api = {
   /** setup creates the first admin on a new tremolo, and signs in as them. */
   setup: (name: string, password: string) => request<Me>("POST", "/api/setup", { name, password }),
   login: (name: string, password: string) => request<Me>("POST", "/api/login", { name, password }),
+  guestLogin: (password: string) => request<Me>("POST", "/api/guest/login", { password }),
   logout: () => request<void>("POST", "/api/logout"),
   me: (signal?: AbortSignal) => get<Me>("/api/me", undefined, signal),
   updateMe: (change: { displayName?: string; contacts?: Contact[] }) => request<Me>("PUT", "/api/me", change),

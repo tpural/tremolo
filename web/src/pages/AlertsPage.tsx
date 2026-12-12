@@ -92,6 +92,7 @@ function useAlertsPage() {
 
 /** AlertsTabs heads the Alerts pages: what's firing, silences and history. */
 function AlertsTabs({ snap }: { snap?: AlertsSnapshot }) {
+  const guest = useMe().data?.role === "guest";
   const silences = snap?.silences?.length ?? 0;
   const tabs = [
     { to: "/alerts", label: "Firing", end: true },
@@ -103,7 +104,8 @@ function AlertsTabs({ snap }: { snap?: AlertsSnapshot }) {
       <PageHeader
         title="Alerts"
         sub={
-          snap && (
+          snap &&
+          !guest && (
             <>
               {snap.rules?.length ?? 0} rules, checked in {snap.timezone}
               {snap.channels?.length ? ` · notifies ${snap.channels.join(", ")}` : " · no notification channels, so alerts show only here"}
@@ -111,7 +113,7 @@ function AlertsTabs({ snap }: { snap?: AlertsSnapshot }) {
           )
         }
       />
-      <nav className={seg.wrap} aria-label="Alerts">
+      <nav className={`${seg.wrap} ${guest ? "hidden" : ""}`} aria-label="Alerts">
         {tabs.map((t) => (
           <NavLink
             key={t.to}

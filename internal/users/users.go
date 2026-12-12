@@ -39,6 +39,10 @@ const (
 	Admin Role = "admin"
 )
 
+// Guest is the shared guest sign-in: a curated read-only view, below viewer.
+// It's never an account's role, so it isn't in Roles; Can ranks it lowest.
+const Guest Role = "guest"
+
 // Roles lists the roles from least to most.
 var Roles = []Role{Viewer, Editor, Admin}
 

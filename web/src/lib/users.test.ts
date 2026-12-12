@@ -8,6 +8,7 @@ import { firingAt, summarize, validName } from "../pages/RulePage";
 import { errorLine, tokenize } from "./starlark";
 import { monthGrid, on, scope, toInput, weekBars } from "../pages/MaintenancePage";
 import { stateQuery } from "../pages/HostPage";
+import { guestPage } from "../components/Layout";
 
 const alert = (over: Partial<Alert>): Alert => ({
   id: "r/k",
@@ -25,6 +26,13 @@ describe("users", () => {
     expect(can("admin", "editor")).toBe(true);
     expect(can("viewer", "editor")).toBe(false);
     expect(can(undefined, "viewer")).toBe(false);
+    expect(can("guest", "viewer")).toBe(false);
+    expect(can("viewer", "guest")).toBe(true);
+  });
+  it("knows the guest view's pages", () => {
+    for (const p of ["/", "/hosts/mm02", "/d/upkeeper", "/alerts", "/maintenance"]) expect(guestPage(p)).toBe(true);
+    for (const p of ["/logs", "/traces", "/alerts/history", "/runbooks", "/profile", "/users", "/hosts/a/b", "/investigations/x"])
+      expect(guestPage(p)).toBe(false);
   });
   it("reads Go durations as minutes", () => {
     expect(goMinutes("0s")).toBe(0);

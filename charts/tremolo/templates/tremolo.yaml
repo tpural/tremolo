@@ -199,21 +199,36 @@ spec:
             {{- if or .Values.ingest.tokens .Values.ingest.existingSecret }}
             - --ingest-tokens-file=/etc/tremolo/ingest/tokens.yaml
             {{- end }}
+            {{- if .Values.auth.guest.passwordSecret }}
+            - --guest-listen=:8081
+            {{- end }}
           {{- with .Values.alerts.envFromSecret }}
           envFrom:
             - secretRef:
                 name: {{ . }}
           {{- end }}
-          {{- with .Values.auth.adminPasswordSecret }}
+          {{- if or .Values.auth.adminPasswordSecret .Values.auth.guest.passwordSecret }}
           env:
+            {{- with .Values.auth.adminPasswordSecret }}
             # Used on the first start to create the admin, and by auth.resetAdmin.
             - name: TREMOLO_ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef: {name: {{ .name }}, key: {{ .key | default "password" }}}
+            {{- end }}
+            {{- with .Values.auth.guest.passwordSecret }}
+            # The password guests share.
+            - name: TREMOLO_GUEST_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ .name }}, key: {{ .key | default "password" }}}
+            {{- end }}
           {{- end }}
           ports:
             - name: http
               containerPort: 8080
+            {{- if .Values.auth.guest.passwordSecret }}
+            - name: guest
+              containerPort: 8081
+            {{- end }}
             - name: otlp-http
               containerPort: 4318
             - name: otlp-grpc
@@ -323,6 +338,22 @@ spec:
       port: {{ .Values.service.grpcPort }}
       targetPort: otlp-grpc
       appProtocol: grpc
+{{- if .Values.auth.guest.passwordSecret }}
+---
+# Only the guest listener: point a public hostname (a tunnel, an ingress) here,
+# never at the tremolo Service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: tremolo-guest
+  labels: {{- include "tremolo.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "tremolo.selector" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: guest
+{{- end }}
 {{- if .Values.httpRoute.enabled }}
 ---
 apiVersion: gateway.networking.k8s.io/v1

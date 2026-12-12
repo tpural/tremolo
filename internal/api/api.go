@@ -58,6 +58,9 @@ type Options struct {
 	Dashboards *dashboard.Store
 	// Users are the accounts that sign in; nil lets everyone in as an admin.
 	Users *users.Directory
+	// GuestPassword is the password guests share for a read-only view; empty
+	// turns guests off. See GuestOnly for the public listener.
+	GuestPassword string
 	// DB keeps the audit log; nil keeps none.
 	DB *state.DB
 	// UI is the built web app; index.html is served for unknown paths.
@@ -116,6 +119,7 @@ func New(opts Options) http.Handler {
 	mux := http.NewServeMux()
 	if opts.Users != nil {
 		userRoutes(mux, opts)
+		guestLogin(mux, opts)
 	}
 	for name, p := range metricsPaths {
 		mux.Handle("GET /api/metrics/"+name, proxy(opts.MetricsURL, p, users.Metrics, opts))
@@ -240,7 +244,11 @@ func New(opts Options) http.Handler {
 		}))
 	}
 	if e := opts.Alerts; e != nil {
-		mux.HandleFunc("GET /api/alerts", func(w http.ResponseWriter, _ *http.Request) {
+		mux.HandleFunc("GET /api/alerts", func(w http.ResponseWriter, r *http.Request) {
+			if isGuest(r) {
+				writeJSON(w, forGuest(e.Snapshot()))
+				return
+			}
 			out := struct {
 				alerts.Snapshot
 				Heartbeat *heartbeat.Status `json:"heartbeat,omitempty"`
@@ -330,8 +338,12 @@ func New(opts Options) http.Handler {
 		}
 		writeJSON(w, d)
 	})
-	mux.HandleFunc("GET /api/version", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, map[string]any{"version": opts.Version, "traces": opts.TracesURL != nil, "alerts": opts.Alerts != nil, "agents": opts.Agents != nil})
+	mux.HandleFunc("GET /api/version", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, map[string]any{
+			"version": opts.Version, "traces": opts.TracesURL != nil, "alerts": opts.Alerts != nil, "agents": opts.Agents != nil,
+			// guest: the guest sign-in is on; guestOnly: it's the only sign-in here.
+			"guest": opts.Users != nil && opts.GuestPassword != "", "guestOnly": guestOnly(r),
+		})
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 	mux.Handle("GET /", spa(opts.UI))
@@ -340,7 +352,7 @@ func New(opts Options) http.Handler {
 			mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, users.User{Name: "anonymous", Role: users.Admin})))
 		})
 	}
-	root := authenticate(opts.Users, guard(mux, mux, opts.Agents))
+	root := authenticate(opts.Users, opts.GuestPassword, guard(mux, mux, opts.Agents))
 	// MCP tools call the API above as the caller, so every check applies to them.
 	m := mcpserver.New(root, opts.Version)
 	for _, method := range []string{"POST", "GET", "DELETE"} {

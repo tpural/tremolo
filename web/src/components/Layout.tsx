@@ -37,6 +37,11 @@ function navClass({ isActive }: { isActive: boolean }) {
   return `flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${isActive ? "bg-panel-2 text-fg font-medium" : "text-muted hover:text-fg"}`;
 }
 
+/** guestPage reports whether a guest may open a page: hosts, dashboards, alerts and maintenance. */
+export function guestPage(pathname: string) {
+  return pathname === "/" || /^\/(hosts|d)\/[^/]+\/?$/.test(pathname) || /^\/(alerts|maintenance)\/?$/.test(pathname);
+}
+
 /** Layout is the signed-in app: everything but signing in and ack links. */
 export function Layout() {
   const me = useMe();
@@ -57,11 +62,18 @@ function UserMenu() {
       navigate("/login", { replace: true });
     },
   });
+  const name = me.data?.displayName || me.data?.name;
   return (
     <nav className="flex flex-col gap-0.5">
-      <NavLink to="/profile" className={navClass}>
-        <CircleUser className="size-4" /> {me.data?.displayName || me.data?.name}
-      </NavLink>
+      {me.data?.role === "guest" ? (
+        <p className={navClass({ isActive: false })}>
+          <CircleUser className="size-4" /> {name}
+        </p>
+      ) : (
+        <NavLink to="/profile" className={navClass}>
+          <CircleUser className="size-4" /> {name}
+        </NavLink>
+      )}
       <button type="button" onClick={() => logout.mutate()} className={navClass({ isActive: false })}>
         <LogOut className="size-4" /> Sign out
       </button>
@@ -106,8 +118,10 @@ function Dashboards({ title, list, keep }: { title: string; list: { id: string; 
 }
 
 function App() {
+  const me = useMe();
+  const guest = me.data?.role === "guest";
   const dashboards = useDashboards();
-  const frontend = useFrontendApps();
+  const frontend = useFrontendApps(!guest);
   const theme = useTheme();
   const range = useRange();
   const loc = useLocation();
@@ -116,7 +130,7 @@ function App() {
   // Info alerts stay on the Alerts page; only warn and page show in the nav.
   const firing = (alerts.data?.alerts ?? []).filter((a) => a.state === "firing" && !a.silenced && !a.acked && a.severity !== "info");
   const loud = firing.some((a) => a.severity === "page");
-  const proposals = useRunbookProposals().data?.length ?? 0;
+  const proposals = useRunbookProposals(!guest).data?.length ?? 0;
   const badge = firing.length > 0 && (
     <span
       className={`ml-auto rounded-full px-1.5 text-[10px] font-semibold ${loud ? "bg-bad text-white dark:text-bg" : "bg-warn text-slate-950"}`}
@@ -129,7 +143,6 @@ function App() {
     const g = d.group ?? "Dashboards";
     groups.set(g, [...(groups.get(g) ?? []), d]);
   }
-  const me = useMe();
   const editor = can(me.data?.role, "editor");
   const admin = can(me.data?.role, "admin");
   const showRange = usesRange(loc.pathname);
@@ -156,20 +169,22 @@ function App() {
       <NavLink to={keep("/")} end className={navClass}>
         <Server className="size-4" /> Hosts
       </NavLink>
-      <NavLink to={keep("/logs")} className={navClass}>
-        <ScrollText className="size-4" /> Logs
-      </NavLink>
-      {version.data?.traces && (
+      {!guest && (
+        <NavLink to={keep("/logs")} className={navClass}>
+          <ScrollText className="size-4" /> Logs
+        </NavLink>
+      )}
+      {!guest && version.data?.traces && (
         <NavLink to={keep("/traces")} className={navClass}>
           <Waypoints className="size-4" /> Traces
         </NavLink>
       )}
-      {(frontend.data?.length ?? 0) > 0 && (
+      {!guest && (frontend.data?.length ?? 0) > 0 && (
         <NavLink to="/frontend" className={navClass}>
           <Globe className="size-4" /> Frontend
         </NavLink>
       )}
-      {version.data?.agents && version.data?.traces && (
+      {!guest && version.data?.agents && version.data?.traces && (
         <NavLink to="/agents/runs" className={navClass}>
           <Bot className="size-4" /> Agents
         </NavLink>
@@ -181,19 +196,21 @@ function App() {
       <NavLink to="/alerts" className={navClass}>
         <Bell className="size-4" /> Alerts {badge}
       </NavLink>
-      {version.data?.agents && (
+      {!guest && version.data?.agents && (
         <NavLink to="/investigations" className={navClass}>
           <Bot className="size-4" /> Investigations
         </NavLink>
       )}
-      <NavLink to="/runbooks" className={navClass}>
-        <BookOpen className="size-4" /> Runbooks
-        {proposals > 0 && (
-          <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-semibold text-on-accent" title="Agent edits waiting for approval">
-            {proposals}
-          </span>
-        )}
-      </NavLink>
+      {!guest && (
+        <NavLink to="/runbooks" className={navClass}>
+          <BookOpen className="size-4" /> Runbooks
+          {proposals > 0 && (
+            <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-semibold text-on-accent" title="Agent edits waiting for approval">
+              {proposals}
+            </span>
+          )}
+        </NavLink>
+      )}
       <NavLink to="/maintenance" className={navClass}>
         <Wrench className="size-4" /> Maintenance
       </NavLink>
@@ -353,7 +370,7 @@ function App() {
             </nav>
           </header>
           <main key={loc.pathname} className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 md:px-6">
-            <Outlet />
+            {guest && !guestPage(loc.pathname) ? <p className="text-muted">This page isn't part of the guest view.</p> : <Outlet />}
           </main>
         </div>
       </div>

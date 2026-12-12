@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useContext } from "react";
 import { api, type Panel as PanelSpec } from "../lib/api";
 import { formatValue, legend, substitute } from "../lib/format";
+import { useMe } from "../lib/hooks";
 import { step } from "../lib/time";
 import { ThemeContext } from "./theme";
 import { Narrower } from "./ui";
@@ -139,7 +140,9 @@ function TablePanel({ panel, query }: { panel: PanelSpec; query: string }) {
 }
 
 function LogsPanel({ query, rangeSeconds }: { query: string; rangeSeconds: number }) {
+  const guest = useMe().data?.role === "guest";
   const q = useQuery({
+    enabled: !guest,
     queryKey: ["logs", query, rangeSeconds],
     queryFn: ({ signal }) => {
       const end = Math.floor(Date.now() / 1000);
@@ -148,6 +151,7 @@ function LogsPanel({ query, rangeSeconds }: { query: string; rangeSeconds: numbe
     refetchInterval: REFRESH,
     placeholderData: (prev) => prev,
   });
+  if (guest) return <p className="py-6 text-center text-sm text-muted">Logs aren't part of the guest view.</p>;
   if (q.error) return <Problem error={q.error} />;
   if (!q.data) return <div className="h-40 animate-pulse rounded-lg bg-panel-2" />;
   if (!q.data.length) return <Empty />;

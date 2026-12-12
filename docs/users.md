@@ -27,6 +27,23 @@ If every admin is locked out, set `$TREMOLO_ADMIN_PASSWORD` and start tremolo on
 `--reset-admin` (the chart's `auth.resetAdmin` with `auth.adminPasswordSecret`). It makes the user
 `admin` an admin again with that password, and ends its sessions. Remove the flag afterwards.
 
+## Guests
+
+To show friends the homelab without an account each, set `$TREMOLO_GUEST_PASSWORD` (the chart's
+`auth.guest.passwordSecret`). Guests sign in with just that password, from **Sign in as a guest**,
+and see a read-only view: hosts and their power history, current alerts, maintenance and
+dashboards. Logs, traces, runbooks, investigations and settings stay hidden, and the alerts leave
+out who was told, notes and acknowledge links. Guests can't make tokens or change anything. The
+server refuses every other route for them, not just the UI.
+
+Changing the password signs every guest out. Ten wrong passwords in a minute, from anyone, pause
+guest sign-in for a minute. Guest sign-ins, and failed ones, are in **Activity**.
+
+To share it publicly, run with `--guest-listen` (the chart does, on port 8081, behind the
+`tremolo-guest` Service) and point the public hostname only there. That listener only serves
+guests: it ignores API tokens and account sessions, and refuses signing in with an account, setup
+and acknowledge links. So nobody can try an account's password from the internet.
+
 ## Activity
 
 **Activity** (under Configure, for admins) is the audit log: sign-ins (and failed ones), changes to users, teams

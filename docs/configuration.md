@@ -7,6 +7,7 @@
 | `--listen` | `:8080` | UI and API |
 | `--ingest-listen` | `:4318` | OTLP/HTTP, remote write, Loki push (empty disables) |
 | `--grpc-listen` | `:4317` | OTLP/gRPC (empty disables) |
+| `--guest-listen` | | Serves only guests, for a public hostname; needs `$TREMOLO_GUEST_PASSWORD` (see [users](users.md#guests)) |
 | `--ingest-tokens-file` | | YAML map of sender name to token |
 | `--metrics-url` / `--logs-url` | `localhost:8428` / `:9428` | VictoriaMetrics and VictoriaLogs |
 | `--traces-url` | | VictoriaTraces; empty turns traces off |

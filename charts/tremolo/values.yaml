@@ -79,6 +79,14 @@ auth:
   # If every admin is locked out: set this and adminPasswordSecret, sign in as admin with the
   # secret's password, then unset it.
   resetAdmin: false
+  # A read-only guest view to share publicly: hosts, current alerts, maintenance and dashboards,
+  # with no logs, traces, runbooks, investigations or settings. Guests share one password from
+  # this Secret; changing it signs them all out. Setting it adds the tremolo-guest Service, which
+  # serves only guests: point a public hostname at it, never at the tremolo Service.
+  guest:
+    passwordSecret: {}
+    #  name: tremolo-guest
+    #  key: password
 
 # How long resolved alerts and the audit log are kept.
 historyRetention: 8760h
