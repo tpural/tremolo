@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, KeyRound, Monitor, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { api, type Contact, type Scope } from "../lib/api";
+import { api, can, type Contact, type Scope } from "../lib/api";
 import { AssistantTokenForm, describe } from "../components/AssistantTokenForm";
 import { ago, goMinutes, until } from "../lib/format";
 import { useAlerts, useMe } from "../lib/hooks";
@@ -20,7 +20,12 @@ export function ProfilePage() {
         title={me.data.displayName || me.data.name}
         sub={`${me.data.name} · ${me.data.role}${me.data.teams.length ? ` · ${me.data.teams.join(", ")}` : ""}`}
       />
-      <Contacts key={JSON.stringify(me.data.contacts)} initial={me.data.contacts ?? []} displayName={me.data.displayName ?? ""} />
+      <Contacts
+        key={JSON.stringify(me.data.contacts)}
+        initial={me.data.contacts ?? []}
+        displayName={me.data.displayName ?? ""}
+        alerts={can(me.data.role, "editor")}
+      />
       <Password />
       <Sessions />
       <Tokens />
@@ -29,9 +34,9 @@ export function ProfilePage() {
 }
 
 /** Contacts is how alerts reach this person: each a channel, their address on it, and a delay. */
-function Contacts({ initial, displayName }: { initial: Contact[]; displayName: string }) {
+function Contacts({ initial, displayName, alerts }: { initial: Contact[]; displayName: string; alerts: boolean }) {
   const client = useQueryClient();
-  const channels = useAlerts().data?.channels ?? [];
+  const channels = useAlerts(alerts).data?.channels ?? [];
   const [name, setName] = useState(displayName);
   const [rows, setRows] = useState(initial.map((c) => ({ ...c, minutes: goMinutes(c.after) })));
   const save = useMutation({
@@ -49,73 +54,77 @@ function Contacts({ initial, displayName }: { initial: Contact[]; displayName: s
   const set = (i: number, change: Partial<(typeof rows)[number]>) => setRows(rows.map((r, j) => (i === j ? { ...r, ...change } : r)));
   return (
     <section className="space-y-3">
-      <SectionHeader title="Profile and contacts" />
+      <SectionHeader title={alerts ? "Profile and contacts" : "Profile"} />
       <label className="flex items-center gap-3 text-sm">
         <span className="w-28 text-muted">Display name</span>
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} className={input} />
       </label>
-      <p className="text-sm text-muted">
-        When an alert goes to you, directly or through a team, it reaches you through each of these, after its delay, until someone
-        acknowledges it. The address is yours on that channel: an email, a phone number, a Home Assistant notify service, an ntfy topic or a
-        Slack member ID.
-      </p>
-      {channels.length === 0 && <p className="text-sm text-warn">There are no notification channels configured yet.</p>}
-      <div className="space-y-2">
-        {rows.map((r, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-2">
-            <select value={r.channel} onChange={(e) => set(i, { channel: e.target.value })} className={input} aria-label="Channel">
-              {[...new Set([r.channel, ...channels])].map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <input
-              value={r.to}
-              onChange={(e) => set(i, { to: e.target.value })}
-              placeholder="Your address on it"
-              className={`${input} w-64`}
-            />
-            <span className="text-sm text-muted">after</span>
-            <input
-              type="number"
-              min={0}
-              value={r.minutes}
-              onChange={(e) => set(i, { minutes: Number(e.target.value) })}
-              className={`${input} w-20`}
-              aria-label="Minutes"
-            />
-            <span className="text-sm text-muted">min</span>
-            <button
-              type="button"
-              onClick={() => setRows(rows.filter((_, j) => j !== i))}
-              className="text-muted hover:text-bad"
-              title="Remove"
-            >
-              <Trash2 className="size-4" />
-            </button>
+      {alerts && (
+        <>
+          <p className="text-sm text-muted">
+            When an alert goes to you, directly or through a team, it reaches you through each of these, after its delay, until someone
+            acknowledges it. The address is yours on that channel: an email, a phone number, a Home Assistant notify service, an ntfy topic or a
+            Slack member ID.
+          </p>
+          {channels.length === 0 && <p className="text-sm text-warn">There are no notification channels configured yet.</p>}
+          <div className="space-y-2">
+            {rows.map((r, i) => (
+              <div key={i} className="flex flex-wrap items-center gap-2">
+                <select value={r.channel} onChange={(e) => set(i, { channel: e.target.value })} className={input} aria-label="Channel">
+                  {[...new Set([r.channel, ...channels])].map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={r.to}
+                  onChange={(e) => set(i, { to: e.target.value })}
+                  placeholder="Your address on it"
+                  className={`${input} w-64`}
+                />
+                <span className="text-sm text-muted">after</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={r.minutes}
+                  onChange={(e) => set(i, { minutes: Number(e.target.value) })}
+                  className={`${input} w-20`}
+                  aria-label="Minutes"
+                />
+                <span className="text-sm text-muted">min</span>
+                <button
+                  type="button"
+                  onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                  className="text-muted hover:text-bad"
+                  title="Remove"
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              </div>
+            ))}
+            {channels.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setRows([
+                    ...rows,
+                    {
+                      channel: channels[0]!,
+                      to: "",
+                      after: "0s",
+                      minutes: rows.length ? 10 : 0,
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-1 text-sm text-accent"
+              >
+                <Plus className="size-4" /> Add a contact
+              </button>
+            )}
           </div>
-        ))}
-        {channels.length > 0 && (
-          <button
-            type="button"
-            onClick={() =>
-              setRows([
-                ...rows,
-                {
-                  channel: channels[0]!,
-                  to: "",
-                  after: "0s",
-                  minutes: rows.length ? 10 : 0,
-                },
-              ])
-            }
-            className="inline-flex items-center gap-1 text-sm text-accent"
-          >
-            <Plus className="size-4" /> Add a contact
-          </button>
-        )}
-      </div>
+        </>
+      )}
       <div className="flex items-center gap-3">
         <button type="button" className={button} disabled={save.isPending} onClick={() => save.mutate()}>
           Save

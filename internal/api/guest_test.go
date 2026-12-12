@@ -232,11 +232,21 @@ func TestGuestRoutes(t *testing.T) {
 			}
 		}
 	}
-	// A viewer is untouched.
-	req := httptest.NewRequest("GET", "/api/runbooks", nil)
-	w := httptest.NewRecorder()
-	g.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), ctxKey{}, users.User{Name: "v", Role: users.Viewer})))
-	if w.Code != 200 {
-		t.Errorf("viewer = %d", w.Code)
+	// Viewers are limited to viewerRoutes; editors aren't limited.
+	for p := range patterns {
+		method, route, _ := strings.Cut(p, " ")
+		req := httptest.NewRequest(method, path.Replace(route), nil)
+		for role, want := range map[users.Role]bool{users.Viewer: viewerRoutes[p], users.Editor: true} {
+			w := httptest.NewRecorder()
+			g.ServeHTTP(w, req.WithContext(context.WithValue(req.Context(), ctxKey{}, users.User{Name: "u", Role: role})))
+			if allowed := w.Code == 200; allowed != want {
+				t.Errorf("%s %s: %d", role, p, w.Code)
+			}
+		}
+	}
+	for _, p := range []string{"GET /api/alerts", "GET /api/runbooks", "GET /api/investigations", "POST /api/agents/pause", "GET /api/maintenance", "GET /api/storage"} {
+		if viewerRoutes[p] {
+			t.Errorf("viewers may use %s", p)
+		}
 	}
 }

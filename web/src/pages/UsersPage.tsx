@@ -8,7 +8,7 @@ import { btn, card, Confirm, EmptyState, ErrorNote, field, PageHeader, SectionHe
 const input = field;
 const button = `${btn.base} ${btn.primary}`;
 const ROLES: { role: Role; about: string }[] = [
-  { role: "viewer", about: "sees everything" },
+  { role: "viewer", about: "sees hosts, logs, traces, frontend, agent runs and dashboards" },
   { role: "editor", about: "also triages alerts, silences and sets maintenance" },
   { role: "admin", about: "also manages users and teams" },
 ];

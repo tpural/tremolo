@@ -48,14 +48,14 @@ func TestCalendar(t *testing.T) {
 	}
 
 	from, to := time.Now().UTC().Format(time.RFC3339), time.Now().Add(15*24*time.Hour).UTC().Format(time.RFC3339)
-	code, body = do(viSec, "GET", "/api/calendar?from="+from+"&to="+to, "")
+	code, body = do(edSec, "GET", "/api/calendar?from="+from+"&to="+to, "")
 	if code != 200 || strings.Count(body, `"title":"patching"`) != 3 || !strings.Contains(body, `"timezone":"UTC"`) {
 		t.Errorf("calendar = %d %s", code, body)
 	}
-	if code, _ := do(viSec, "GET", "/api/calendar?from="+from+"&to="+time.Now().Add(200*24*time.Hour).UTC().Format(time.RFC3339), ""); code != 400 {
+	if code, _ := do(edSec, "GET", "/api/calendar?from="+from+"&to="+time.Now().Add(200*24*time.Hour).UTC().Format(time.RFC3339), ""); code != 400 {
 		t.Errorf("a calendar too long = %d", code)
 	}
-	if code, body := do(viSec, "GET", "/api/audit", ""); code != 403 {
+	if code, body := do(edSec, "GET", "/api/audit", ""); code != 403 {
 		t.Errorf("audit as viewer = %d %s", code, body)
 	}
 	entries, _ := db.AuditLog(t.Context(), state.AuditFilter{})

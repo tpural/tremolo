@@ -8,7 +8,7 @@ import { firingAt, summarize, validName } from "../pages/RulePage";
 import { errorLine, tokenize } from "./starlark";
 import { monthGrid, on, scope, toInput, weekBars } from "../pages/MaintenancePage";
 import { stateQuery } from "../pages/HostPage";
-import { guestPage } from "../components/Layout";
+import { guestPage, pageFor } from "../components/Layout";
 
 const alert = (over: Partial<Alert>): Alert => ({
   id: "r/k",
@@ -33,6 +33,13 @@ describe("users", () => {
     for (const p of ["/", "/hosts/mm02", "/d/upkeeper", "/alerts", "/maintenance"]) expect(guestPage(p)).toBe(true);
     for (const p of ["/logs", "/traces", "/alerts/history", "/runbooks", "/profile", "/users", "/hosts/a/b", "/investigations/x"])
       expect(guestPage(p)).toBe(false);
+  });
+  it("keeps viewers to the Observe pages", () => {
+    for (const p of ["/", "/hosts/mm02", "/d/x", "/logs", "/traces", "/traces/abc", "/frontend", "/frontend/app", "/agents/runs", "/agents/runs/t", "/profile"])
+      expect(pageFor("viewer", p)).toBe(true);
+    for (const p of ["/alerts", "/alerts/history", "/investigations", "/runbooks", "/maintenance", "/storage", "/users", "/agents", "/rules"])
+      expect(pageFor("viewer", p)).toBe(false);
+    expect(pageFor("editor", "/alerts")).toBe(true);
   });
   it("reads Go durations as minutes", () => {
     expect(goMinutes("0s")).toBe(0);
