@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duration, formatValue, legend, substitute } from "./format";
+import { duration, emptyVars, fillLink, formatValue, legend, substitute } from "./format";
 import { parseLogLines } from "./api";
 import { step } from "./time";
 
@@ -113,5 +113,26 @@ describe("worst", () => {
     expect(worst([a("info"), a("warn")])).toBe("warn");
     expect(worst([a("page", true), a("info")])).toBe("info");
     expect(worst([{ ...a("page"), acked: "2026-01-01T00:00:00Z" }])).toBe("none");
+  });
+});
+
+describe("fillLink", () => {
+  it("fills and encodes fields", () => {
+    expect(fillLink("?session={session}", { session: "ab 12&x" })).toBe("?session=ab%2012%26x");
+    expect(fillLink("/d/x?h={host.name}", { "host.name": "web" })).toBe("/d/x?h=web");
+  });
+  it("gives nothing when a field is missing or the link leaves the site", () => {
+    expect(fillLink("?session={session}", {})).toBeUndefined();
+    expect(fillLink("{u}", { u: "javascript:alert(1)" })).toBeUndefined();
+    expect(fillLink("/{u}", { u: "/evil.example" })).toBe("/%2Fevil.example");
+    expect(fillLink("//evil.example/{u}", { u: "x" })).toBeUndefined();
+  });
+});
+
+describe("emptyVars", () => {
+  it("lists only the empty variables a query uses", () => {
+    expect(emptyVars('session:"$session"* host:$host', { session: "", host: "", sessions: "" })).toEqual(["session", "host"]);
+    expect(emptyVars("session:$session", { session: "ab12" })).toEqual([]);
+    expect(emptyVars("x:$sessionid", { session: "" })).toEqual([]);
   });
 });

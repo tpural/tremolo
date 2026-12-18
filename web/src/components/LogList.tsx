@@ -59,6 +59,8 @@ export function Message({ text, terms = [] }: { text: string; terms?: string[] }
 export interface RowActions {
   onFilter?: (field: string, value: string, negate: boolean) => void;
   onContext?: (e: LogEntry) => void;
+  /** A page to open for a line, shown as an "open" link beside it. */
+  link?: (e: LogEntry) => string | undefined;
 }
 
 function formatTime(iso: string, withDate: boolean) {
@@ -109,24 +111,32 @@ const Row = memo(function Row({
   const lv = level(e);
   const style = LEVEL_STYLE[lv];
   const src = sourceOf(e);
+  const href = actions.link?.(e);
   const fields = Object.entries(e)
     .filter(([k]) => !HIDDEN.has(k))
     .sort(([a], [b]) => a.localeCompare(b));
   return (
     <div className={`border-b border-line last:border-0 ${style.row} ${focused ? "ring-1 ring-accent ring-inset" : ""}`}>
-      <button type="button" onClick={toggle} className="group flex w-full items-start gap-2 py-1 pr-2 text-left hover:bg-panel-2/70">
-        <span className={`mt-0.5 h-4 w-1 shrink-0 rounded-full ${style.bar}`} />
-        <span className="shrink-0 text-muted tabular-nums">{formatTime(e._time, withDate)}</span>
-        <span className={`mt-px shrink-0 rounded px-1 text-[10px] font-semibold leading-4 ${style.pill}`}>{style.label}</span>
-        {src && (
-          <span className="hidden w-52 shrink-0 truncate text-accent/90 md:inline" title={src}>
-            {src}
+      <div className="flex items-start">
+        <button type="button" onClick={toggle} className="group flex min-w-0 flex-1 items-start gap-2 py-1 pr-2 text-left hover:bg-panel-2/70">
+          <span className={`mt-0.5 h-4 w-1 shrink-0 rounded-full ${style.bar}`} />
+          <span className="shrink-0 text-muted tabular-nums">{formatTime(e._time, withDate)}</span>
+          <span className={`mt-px shrink-0 rounded px-1 text-[10px] font-semibold leading-4 ${style.pill}`}>{style.label}</span>
+          {src && (
+            <span className="hidden w-52 shrink-0 truncate text-accent/90 md:inline" title={src}>
+              {src}
+            </span>
+          )}
+          <span className={`min-w-0 flex-1 ${wrap || open ? "whitespace-pre-wrap break-all" : "truncate"}`}>
+            <Message text={e._msg ?? ""} terms={terms} />
           </span>
+        </button>
+        {href && (
+          <Link to={href} className="shrink-0 rounded-md px-2 py-1 font-sans text-xs text-accent hover:bg-panel-2 hover:underline">
+            open →
+          </Link>
         )}
-        <span className={`min-w-0 flex-1 ${wrap || open ? "whitespace-pre-wrap break-all" : "truncate"}`}>
-          <Message text={e._msg ?? ""} terms={terms} />
-        </span>
-      </button>
+      </div>
       {open && (
         <div className="mb-2 ml-3 space-y-2 rounded-lg border border-line bg-panel p-3 font-sans">
           <div className="flex flex-wrap gap-2">

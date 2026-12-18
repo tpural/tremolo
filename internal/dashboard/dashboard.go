@@ -35,9 +35,9 @@ type Dashboard struct {
 // Panel is one chart, number, table or log view.
 type Panel struct {
 	Title string `json:"title"`
-	// Type is timeseries, stat, table or logs.
+	// Type is timeseries, stat, table, logs or terminal.
 	Type string `json:"type"`
-	// Query is MetricsQL (PromQL) for metric panels and LogsQL for logs panels.
+	// Query is MetricsQL (PromQL) for metric panels and LogsQL for logs and terminal panels.
 	Query string `json:"query"`
 	// Legend names each series, e.g. "{{pod}}".
 	Legend string `json:"legend,omitempty"`
@@ -50,9 +50,26 @@ type Panel struct {
 	// Thresholds color stat panels: warn at or above Warn, bad at or above Bad.
 	Warn *float64 `json:"warn,omitempty"`
 	Bad  *float64 `json:"bad,omitempty"`
+	// Terminal names the log fields a terminal panel draws.
+	Terminal *TerminalFields `json:"terminal,omitempty"`
+	// Link, on a logs panel, gives each line an "open" link built from its
+	// fields, e.g. "?session={session}" to fill this dashboard's $session.
+	// It must start with "?" or "/" (a page of this site).
+	Link string `json:"link,omitempty"`
 }
 
-var panelTypes = []string{"timeseries", "stat", "table", "logs"}
+// TerminalFields are the log fields a terminal panel shows for each line, as a
+// prompt, the command typed after it, the output under it and a note beside it.
+// Empty fields take the defaults; a line without its command field shows its
+// message instead.
+type TerminalFields struct {
+	Prompt  string `json:"prompt,omitempty"`
+	Command string `json:"command,omitempty"`
+	Output  string `json:"output,omitempty"`
+	Note    string `json:"note,omitempty"`
+}
+
+var panelTypes = []string{"timeseries", "stat", "table", "logs", "terminal"}
 
 // Store holds dashboards by id.
 type Store struct {
@@ -141,6 +158,27 @@ func Parse(b []byte) (Dashboard, error) {
 		}
 		if p.Width == 0 {
 			p.Width = 6
+		}
+		if p.Type == "terminal" {
+			t := TerminalFields{Prompt: "prompt", Command: "line", Output: "output"}
+			if p.Terminal != nil {
+				t.Note = p.Terminal.Note
+				for dst, src := range map[*string]string{&t.Prompt: p.Terminal.Prompt, &t.Command: p.Terminal.Command, &t.Output: p.Terminal.Output} {
+					if src != "" {
+						*dst = src
+					}
+				}
+			}
+			p.Terminal = &t
+		} else if p.Terminal != nil {
+			errs = append(errs, fmt.Errorf("panel %q: terminal is only for terminal panels", p.Title))
+		}
+		if p.Link != "" {
+			if p.Type != "logs" {
+				errs = append(errs, fmt.Errorf("panel %q: link is only for logs panels", p.Title))
+			} else if !strings.HasPrefix(p.Link, "?") && (!strings.HasPrefix(p.Link, "/") || strings.HasPrefix(p.Link, "//")) {
+				errs = append(errs, fmt.Errorf("panel %q: link must start with ? or / (a page of this site)", p.Title))
+			}
 		}
 		if p.Width < 1 || p.Width > 12 {
 			errs = append(errs, fmt.Errorf("panel %q: width must be 1-12", p.Title))

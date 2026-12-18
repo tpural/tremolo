@@ -88,3 +88,24 @@ export function goMinutes(d: string | undefined): number {
   }
   return Math.round(total);
 }
+
+/**
+ * fillLink builds a link from a template such as "?session={session}", with
+ * each {field} taken from the log line, encoded. Undefined if a field is
+ * missing or the result isn't a page of this site.
+ */
+export function fillLink(template: string, entry: Record<string, string>): string | undefined {
+  let missing = false;
+  const href = template.replace(/\{([\w.]+)\}/g, (_, k: string) => {
+    const v = entry[k];
+    if (v === undefined || v === "") missing = true;
+    return encodeURIComponent(v ?? "");
+  });
+  if (missing || !(href.startsWith("?") || (href.startsWith("/") && !href.startsWith("//")))) return undefined;
+  return href;
+}
+
+/** emptyVars lists the variables a query uses that have no value. */
+export function emptyVars(query: string, vars: Record<string, string>): string[] {
+  return Object.keys(vars).filter((k) => vars[k] === "" && new RegExp(`\\$${k}(?!\\w)`).test(query));
+}
