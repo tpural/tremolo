@@ -28,12 +28,38 @@ dashboards:
 
 | Panel key | Meaning |
 |---|---|
-| `type` | `timeseries` (default), `stat`, `table` or `logs` |
-| `query` | MetricsQL/PromQL, or LogsQL for `logs` panels. Page variables such as `$host` are filled in. |
+| `type` | `timeseries` (default), `stat`, `table`, `logs` or `terminal` |
+| `query` | MetricsQL/PromQL, or LogsQL for `logs` and `terminal` panels. Variables such as `$host` are filled in (see below). |
 | `legend` | Series name template, e.g. `{{pod}}` |
 | `unit` | `short`, `percent`, `percentunit`, `bytes`, `bytes/s`, `seconds`, `ms`, `celsius` |
 | `width` | Columns out of 12 (default 6) |
 | `stack` | Stack timeseries areas |
 | `warn` / `bad` | Thresholds that color `stat` and `table` values |
+| `terminal` | For `terminal` panels: the log fields to draw (below) |
 
 A dashboard with the same `id` as a built-in replaces it.
+
+## Variables
+
+A dashboard can list `variables`. Each is taken from the page's address: with `variables: [session]`,
+`/d/my-dashboard?session=ab12` fills `$session` in every query with `ab12` (quoted safely). Host
+pages fill `$host` themselves.
+
+## Terminal panels
+
+A `terminal` panel draws log lines as a terminal session, oldest first. Each line that has a command
+field shows as a prompt and the command, with its output underneath and an optional note beside it.
+Every other line shows dimmed as a `#` comment, so events between commands stay in place. Text is
+always shown as text.
+
+```yaml
+      - title: Session
+        type: terminal
+        query: 'service.name:=shell session:="$session"'
+        width: 12
+        terminal:
+          prompt: prompt    # the defaults: prompt, line and output
+          command: line
+          output: output
+          note: answer      # optional; no note by default
+```

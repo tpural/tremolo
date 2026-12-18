@@ -54,10 +54,24 @@ func TestParseErrors(t *testing.T) {
 		"no query":          "id: a\ntitle: A\npanels: [{title: x}]",
 		"width must be":     "id: a\ntitle: A\npanels: [{title: x, query: up, width: 13}]",
 		`unknown field "q"`: "id: a\ntitle: A\npanels: [{title: x, q: up}]",
+		"only for terminal": "id: a\ntitle: A\npanels: [{title: x, query: up, terminal: {note: n}}]",
 	}
 	for want, body := range tests {
 		if _, err := Parse([]byte(body)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("Parse(%q) = %v, want %q", body, err, want)
 		}
+	}
+}
+
+func TestTerminalFieldDefaults(t *testing.T) {
+	d, err := Parse([]byte("id: a\ntitle: A\npanels:\n- {title: x, type: terminal, query: '*'}\n- {title: y, type: terminal, query: '*', terminal: {command: cmd, note: how}}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := *d.Panels[0].Terminal, (TerminalFields{Prompt: "prompt", Command: "line", Output: "output"}); got != want {
+		t.Errorf("defaults = %+v, want %+v", got, want)
+	}
+	if got, want := *d.Panels[1].Terminal, (TerminalFields{Prompt: "prompt", Command: "cmd", Output: "output", Note: "how"}); got != want {
+		t.Errorf("set = %+v, want %+v", got, want)
 	}
 }

@@ -6,6 +6,7 @@ import { step } from "../lib/time";
 import { ThemeContext } from "./theme";
 import { Narrower } from "./ui";
 import { LogList } from "./LogList";
+import { TerminalView } from "./TerminalView";
 import { TimeChart } from "./TimeChart";
 
 interface Props {
@@ -30,6 +31,7 @@ export function Panel({ panel, vars, rangeSeconds }: Props) {
       {panel.type === "stat" && <StatPanel panel={panel} query={query} />}
       {panel.type === "table" && <TablePanel panel={panel} query={query} />}
       {panel.type === "logs" && <LogsPanel query={query} rangeSeconds={rangeSeconds} />}
+      {panel.type === "terminal" && <TerminalPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
     </section>
   );
 }
@@ -152,4 +154,20 @@ function LogsPanel({ query, rangeSeconds }: { query: string; rangeSeconds: numbe
   if (!q.data) return <div className="h-40 animate-pulse rounded-lg bg-panel-2" />;
   if (!q.data.length) return <Empty />;
   return <LogList entries={q.data} maxHeight="20rem" />;
+}
+
+function TerminalPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {
+  const q = useQuery({
+    queryKey: ["logs", query, rangeSeconds, 500],
+    queryFn: ({ signal }) => {
+      const end = Math.floor(Date.now() / 1000);
+      return api.logs(query, end - rangeSeconds, end, 500, signal);
+    },
+    refetchInterval: REFRESH,
+    placeholderData: (prev) => prev,
+  });
+  if (q.error) return <Problem error={q.error} />;
+  if (!q.data) return <div className="h-40 animate-pulse rounded-lg bg-panel-2" />;
+  if (!q.data.length) return <Empty />;
+  return <TerminalView entries={q.data} fields={panel.terminal ?? { prompt: "prompt", command: "line", output: "output" }} />;
 }

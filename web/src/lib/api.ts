@@ -400,9 +400,18 @@ export interface StorageReport {
   errors?: string[];
 }
 
+/** The log fields a terminal panel shows; the server fills in defaults. */
+export interface TerminalFields {
+  prompt: string;
+  command: string;
+  output: string;
+  note?: string;
+}
+
 export interface Panel {
   title: string;
-  type: "timeseries" | "stat" | "table" | "logs";
+  type: "timeseries" | "stat" | "table" | "logs" | "terminal";
+  terminal?: TerminalFields;
   query: string;
   legend?: string;
   unit?: string;
