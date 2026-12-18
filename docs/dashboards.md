@@ -50,7 +50,10 @@ pages fill `$host` themselves.
 A `terminal` panel draws log lines as a terminal session, oldest first. Each line that has a command
 field shows as a prompt and the command, with its output underneath and an optional note beside it.
 Every other line shows dimmed as a `#` comment, so events between commands stay in place. Text is
-always shown as text.
+always shown as text. Times are local, as in the logs list. Outputs longer than 14 lines start
+folded to their first 12, with a button to show the rest. A panel reads at most 500 lines of its
+time range; when it hits that, a first line says so: narrow the range or the query. Pin the query to
+one session with a variable, as below (an empty `$session` becomes `""`).
 
 ```yaml
       - title: Session

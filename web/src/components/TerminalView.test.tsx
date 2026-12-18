@@ -30,3 +30,25 @@ describe("TerminalView", () => {
     expect(out).toContain("&lt;img");
   });
 });
+
+describe("TerminalView details", () => {
+  it("orders times with different fraction lengths, folds long outputs and says when lines were cut", () => {
+    const out = renderToStaticMarkup(
+      <TerminalView
+        fields={fields}
+        limit={3}
+        entries={[
+          { _time: "2026-12-18T20:52:47Z", _msg: "second" },
+          { _time: "2026-12-18T20:52:47.5Z", _msg: "third" },
+          { _time: "2026-12-18T20:52:46.123Z", _msg: "", line: "ps aux", output: Array.from({ length: 40 }, (_, i) => `proc${i}`).join("\n") },
+        ]}
+      />,
+    );
+    expect(out.indexOf("# second")).toBeLessThan(out.indexOf("# third"));
+    expect(out.indexOf("ps aux")).toBeLessThan(out.indexOf("# second"));
+    expect(out).toContain("proc11");
+    expect(out).not.toContain("proc12");
+    expect(out).toContain("28 more lines");
+    expect(out).toContain("only 3 lines");
+  });
+});

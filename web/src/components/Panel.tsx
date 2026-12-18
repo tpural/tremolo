@@ -16,6 +16,7 @@ interface Props {
 }
 
 const REFRESH = 30_000;
+const TERMINAL_LINES = 500;
 
 export function Panel({ panel, vars, rangeSeconds }: Props) {
   const query = substitute(panel.query, vars);
@@ -158,10 +159,10 @@ function LogsPanel({ query, rangeSeconds }: { query: string; rangeSeconds: numbe
 
 function TerminalPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {
   const q = useQuery({
-    queryKey: ["logs", query, rangeSeconds, 500],
+    queryKey: ["logs", query, rangeSeconds, TERMINAL_LINES],
     queryFn: ({ signal }) => {
       const end = Math.floor(Date.now() / 1000);
-      return api.logs(query, end - rangeSeconds, end, 500, signal);
+      return api.logs(query, end - rangeSeconds, end, TERMINAL_LINES, signal);
     },
     refetchInterval: REFRESH,
     placeholderData: (prev) => prev,
@@ -169,5 +170,12 @@ function TerminalPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query
   if (q.error) return <Problem error={q.error} />;
   if (!q.data) return <div className="h-40 animate-pulse rounded-lg bg-panel-2" />;
   if (!q.data.length) return <Empty />;
-  return <TerminalView entries={q.data} fields={panel.terminal ?? { prompt: "prompt", command: "line", output: "output" }} />;
+  return (
+    <TerminalView
+      entries={q.data}
+      fields={panel.terminal ?? { prompt: "prompt", command: "line", output: "output" }}
+      label={panel.title}
+      limit={TERMINAL_LINES}
+    />
+  );
 }

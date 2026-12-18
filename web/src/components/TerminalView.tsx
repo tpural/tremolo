@@ -1,43 +1,97 @@
+import { useState } from "react";
 import type { LogEntry, TerminalFields } from "../lib/api";
+
+// Outputs longer than this many lines start folded.
+const FOLD = 12;
+
+/** sortKey makes RFC 3339 times with any number of fraction digits sort as text. */
+function sortKey(t: string | undefined) {
+  return (t ?? "").replace(/(?:\.(\d+))?Z$/, (_, f = "") => `.${f.padEnd(9, "0")}Z`);
+}
+
+/** clock is the local time of day, as the logs list shows it. */
+function clock(iso: string | undefined) {
+  const d = new Date(iso ?? "");
+  return isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+}
+
+function Output({ text }: { text: string }) {
+  const lines = text.split("\n");
+  const long = lines.length > FOLD + 2;
+  const [open, setOpen] = useState(!long);
+  return (
+    <>
+      <pre className="m-0 whitespace-pre-wrap break-words font-mono text-fg/80">{open ? text : lines.slice(0, FOLD).join("\n")}</pre>
+      {long && (
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-muted underline-offset-2 hover:text-fg hover:underline">
+          {open ? "show less" : `… ${lines.length - FOLD} more lines`}
+        </button>
+      )}
+    </>
+  );
+}
 
 /**
  * Log lines drawn as a terminal session, oldest first: each line with a
  * command field as prompt, command and output; any other line as a dimmed
  * "#" comment with its message, so events between commands stay in place.
- * Text is rendered as text, never as HTML.
+ * Text is rendered as text, never as HTML. When limit lines came back, some
+ * may be missing, and a first line says so.
  */
-export function TerminalView({ entries, fields, maxHeight = "40rem" }: { entries: LogEntry[]; fields: TerminalFields; maxHeight?: string }) {
-  const lines = [...entries].sort((a, b) => (a._time ?? "").localeCompare(b._time ?? ""));
+export function TerminalView({
+  entries,
+  fields,
+  label = "Terminal",
+  limit,
+  maxHeight = "min(40rem, 75vh)",
+}: {
+  entries: LogEntry[];
+  fields: TerminalFields;
+  label?: string;
+  limit?: number;
+  maxHeight?: string;
+}) {
+  const lines = [...entries].sort((a, b) => sortKey(a._time).localeCompare(sortKey(b._time)));
   return (
     <div
-      className="overflow-auto rounded-lg border border-line bg-panel-2 p-3 font-mono text-xs leading-5"
+      className="overflow-auto rounded-lg border border-line bg-panel-2 p-3 font-mono text-xs leading-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       style={{ maxHeight }}
       role="log"
-      aria-label="Terminal"
+      aria-label={label}
+      tabIndex={0}
     >
+      {limit !== undefined && entries.length >= limit && (
+        <div className="mb-1 text-warn-ink"># only {limit} lines are shown; narrow the time range or the query to see the rest</div>
+      )}
       {lines.map((e, i) => {
-        const time = (e._time ?? "").slice(11, 19);
+        const time = (
+          <time dateTime={e._time} className="ml-auto shrink-0 text-[11px] text-muted tabular-nums">
+            {clock(e._time)}
+          </time>
+        );
         const command = e[fields.command];
-        const note = fields.note ? e[fields.note] : undefined;
         if (command === undefined) {
           return (
-            <div key={i} className="whitespace-pre-wrap break-words text-muted" title={e._time}>
-              # {e._msg}
+            <div key={i} className="flex gap-3 text-muted">
+              <span className="min-w-0 flex-1 whitespace-pre-wrap break-words"># {e._msg}</span>
+              {time}
             </div>
           );
         }
+        const note = fields.note ? e[fields.note] : undefined;
         const output = e[fields.output];
         return (
-          <div key={i} className="mt-1 first:mt-0" title={e._time}>
-            <div className="flex gap-3">
-              <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
-                <span className="text-good">{e[fields.prompt] ?? "$"}</span> <span className="text-fg">{command}</span>
+          <div key={i} className="mt-1.5 first:mt-0">
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <span className="min-w-0 flex-[1_1_16rem] whitespace-pre-wrap break-words">
+                <span className="text-good-ink">{e[fields.prompt] ?? "$"}</span> <span className="font-semibold text-fg">{command}</span>
               </span>
-              <span className="shrink-0 text-[11px] text-muted">
-                {note && <span className="text-accent">{note}</span>} {time}
+              <span className="ml-auto flex min-w-0 max-w-full items-baseline gap-2 text-[11px]">
+                {note && <span className="min-w-0 break-words text-accent">{note}</span>}
+                {time}
               </span>
             </div>
-            {output && <pre className="m-0 whitespace-pre-wrap break-words text-fg/80">{output}</pre>}
+            {output && <Output text={output} />}
           </div>
         );
       })}
