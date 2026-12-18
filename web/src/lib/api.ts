@@ -412,6 +412,8 @@ export interface Panel {
   title: string;
   type: "timeseries" | "stat" | "table" | "logs" | "terminal";
   terminal?: TerminalFields;
+  /** Logs panels: an "open" link per line, e.g. "?session={session}". */
+  link?: string;
   query: string;
   legend?: string;
   unit?: string;

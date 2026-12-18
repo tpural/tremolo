@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useContext } from "react";
 import { api, type Panel as PanelSpec } from "../lib/api";
-import { formatValue, legend, substitute } from "../lib/format";
+import { emptyVars, fillLink, formatValue, legend, substitute } from "../lib/format";
 import { step } from "../lib/time";
 import { ThemeContext } from "./theme";
 import { Narrower } from "./ui";
@@ -20,6 +20,7 @@ const TERMINAL_LINES = 500;
 
 export function Panel({ panel, vars, rangeSeconds }: Props) {
   const query = substitute(panel.query, vars);
+  const missing = emptyVars(panel.query, vars);
   return (
     <section
       className="flex min-w-0 flex-col rounded-xl border border-line bg-panel p-4"
@@ -28,11 +29,17 @@ export function Panel({ panel, vars, rangeSeconds }: Props) {
       <h3 className="mb-2 truncate text-sm font-medium text-muted" title={query}>
         {panel.title}
       </h3>
-      {panel.type === "timeseries" && <TimeSeriesPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
-      {panel.type === "stat" && <StatPanel panel={panel} query={query} />}
-      {panel.type === "table" && <TablePanel panel={panel} query={query} />}
-      {panel.type === "logs" && <LogsPanel query={query} rangeSeconds={rangeSeconds} />}
-      {panel.type === "terminal" && <TerminalPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
+      {missing.length > 0 ? (
+        <p className="py-10 text-center text-xs text-muted">Pick a {missing.join(" and ")} above, or open one from a list on this page.</p>
+      ) : (
+        <>
+          {panel.type === "timeseries" && <TimeSeriesPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
+          {panel.type === "stat" && <StatPanel panel={panel} query={query} />}
+          {panel.type === "table" && <TablePanel panel={panel} query={query} />}
+          {panel.type === "logs" && <LogsPanel query={query} rangeSeconds={rangeSeconds} link={panel.link} />}
+          {panel.type === "terminal" && <TerminalPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
+        </>
+      )}
     </section>
   );
 }
@@ -141,7 +148,7 @@ function TablePanel({ panel, query }: { panel: PanelSpec; query: string }) {
   );
 }
 
-function LogsPanel({ query, rangeSeconds }: { query: string; rangeSeconds: number }) {
+function LogsPanel({ query, rangeSeconds, link }: { query: string; rangeSeconds: number; link?: string }) {
   const q = useQuery({
     queryKey: ["logs", query, rangeSeconds],
     queryFn: ({ signal }) => {
@@ -154,7 +161,7 @@ function LogsPanel({ query, rangeSeconds }: { query: string; rangeSeconds: numbe
   if (q.error) return <Problem error={q.error} />;
   if (!q.data) return <div className="h-40 animate-pulse rounded-lg bg-panel-2" />;
   if (!q.data.length) return <Empty />;
-  return <LogList entries={q.data} maxHeight="20rem" />;
+  return <LogList entries={q.data} maxHeight="20rem" actions={link ? { link: (e) => fillLink(link, e) } : {}} />;
 }
 
 function TerminalPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {

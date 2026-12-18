@@ -52,6 +52,10 @@ type Panel struct {
 	Bad  *float64 `json:"bad,omitempty"`
 	// Terminal names the log fields a terminal panel draws.
 	Terminal *TerminalFields `json:"terminal,omitempty"`
+	// Link, on a logs panel, gives each line an "open" link built from its
+	// fields, e.g. "?session={session}" to fill this dashboard's $session.
+	// It must start with "?" or "/" (a page of this site).
+	Link string `json:"link,omitempty"`
 }
 
 // TerminalFields are the log fields a terminal panel shows for each line, as a
@@ -168,6 +172,13 @@ func Parse(b []byte) (Dashboard, error) {
 			p.Terminal = &t
 		} else if p.Terminal != nil {
 			errs = append(errs, fmt.Errorf("panel %q: terminal is only for terminal panels", p.Title))
+		}
+		if p.Link != "" {
+			if p.Type != "logs" {
+				errs = append(errs, fmt.Errorf("panel %q: link is only for logs panels", p.Title))
+			} else if !strings.HasPrefix(p.Link, "?") && !(strings.HasPrefix(p.Link, "/") && !strings.HasPrefix(p.Link, "//")) {
+				errs = append(errs, fmt.Errorf("panel %q: link must start with ? or / (a page of this site)", p.Title))
+			}
 		}
 		if p.Width < 1 || p.Width > 12 {
 			errs = append(errs, fmt.Errorf("panel %q: width must be 1-12", p.Title))

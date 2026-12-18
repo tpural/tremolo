@@ -36,14 +36,19 @@ dashboards:
 | `stack` | Stack timeseries areas |
 | `warn` / `bad` | Thresholds that color `stat` and `table` values |
 | `terminal` | For `terminal` panels: the log fields to draw (below) |
+| `link` | For `logs` panels: an "open" link on each line, built from its fields, e.g. `?session={session}`. It must start with `?` or `/` |
 
 A dashboard with the same `id` as a built-in replaces it.
 
 ## Variables
 
 A dashboard can list `variables`. Each is taken from the page's address: with `variables: [session]`,
-`/d/my-dashboard?session=ab12` fills `$session` in every query with `ab12` (quoted safely). Host
-pages fill `$host` themselves.
+`/d/my-dashboard?session=ab12` fills `$session` in every query with `ab12` (quoted safely). The page
+shows a box per variable to set it, and a panel whose query uses an empty variable asks for one
+instead of running. Host pages fill `$host` themselves.
+
+A logs panel with `link: "?session={session}"` puts an "open" link on each line that sets the
+variable from that line, so a list of sessions on the same page opens each one in the panels below.
 
 ## Terminal panels
 

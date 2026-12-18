@@ -55,6 +55,9 @@ func TestParseErrors(t *testing.T) {
 		"width must be":     "id: a\ntitle: A\npanels: [{title: x, query: up, width: 13}]",
 		`unknown field "q"`: "id: a\ntitle: A\npanels: [{title: x, q: up}]",
 		"only for terminal": "id: a\ntitle: A\npanels: [{title: x, query: up, terminal: {note: n}}]",
+		"only for logs":     "id: a\ntitle: A\npanels: [{title: x, query: up, link: '?a={b}'}]",
+		"must start with":   "id: a\ntitle: A\npanels: [{title: x, type: logs, query: '*', link: 'javascript:alert(1)'}]",
+		"site)":             "id: a\ntitle: A\npanels: [{title: x, type: logs, query: '*', link: '//evil.example/{b}'}]",
 	}
 	for want, body := range tests {
 		if _, err := Parse([]byte(body)); err == nil || !strings.Contains(err.Error(), want) {
