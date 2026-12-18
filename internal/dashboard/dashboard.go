@@ -176,7 +176,7 @@ func Parse(b []byte) (Dashboard, error) {
 		if p.Link != "" {
 			if p.Type != "logs" {
 				errs = append(errs, fmt.Errorf("panel %q: link is only for logs panels", p.Title))
-			} else if !strings.HasPrefix(p.Link, "?") && !(strings.HasPrefix(p.Link, "/") && !strings.HasPrefix(p.Link, "//")) {
+			} else if !strings.HasPrefix(p.Link, "?") && (!strings.HasPrefix(p.Link, "/") || strings.HasPrefix(p.Link, "//")) {
 				errs = append(errs, fmt.Errorf("panel %q: link must start with ? or / (a page of this site)", p.Title))
 			}
 		}
