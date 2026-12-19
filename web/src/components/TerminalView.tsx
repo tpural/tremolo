@@ -15,6 +15,24 @@ function clock(iso: string | undefined) {
   return isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
 }
 
+/** groups splits sorted lines by a field, in the order each value first appears. */
+export function groups(lines: LogEntry[], field: string | undefined): LogEntry[][] {
+  if (!field) return [lines];
+  const out = new Map<string, LogEntry[]>();
+  for (const e of lines) {
+    const k = e[field] ?? "";
+    const g = out.get(k);
+    if (g) g.push(e);
+    else out.set(k, [e]);
+  }
+  return [...out.values()];
+}
+
+function day(iso: string | undefined) {
+  const d = new Date(iso ?? "");
+  return isNaN(d.getTime()) ? "" : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+}
+
 function Output({ text }: { text: string }) {
   const lines = text.split("\n");
   const long = lines.length > FOLD + 2;
@@ -63,6 +81,26 @@ export function TerminalView({
       {limit !== undefined && entries.length >= limit && (
         <div className="mb-1 text-warn-ink"># only {limit} lines are shown; narrow the time range or the query to see the rest</div>
       )}
+      {groups(lines, fields.group).map((g, n, all) => (
+        <div key={n} className={fields.group && n > 0 ? "mt-4 border-t border-line pt-3" : undefined}>
+          {fields.group && (
+            <p className="mb-1.5 flex flex-wrap gap-x-3 font-sans text-xs">
+              <span className="font-semibold text-fg first-letter:uppercase">
+                {fields.group} {n + 1} of {all.length}
+              </span>
+              <span className="text-muted">{day(g[0]._time)}</span>
+            </p>
+          )}
+          <Lines lines={g} fields={fields} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Lines({ lines, fields }: { lines: LogEntry[]; fields: TerminalFields }) {
+  return (
+    <>
       {lines.map((e, i) => {
         const time = (
           <time dateTime={e._time} className="ml-auto shrink-0 text-[11px] text-muted tabular-nums">
@@ -72,7 +110,7 @@ export function TerminalView({
         const command = e[fields.command];
         if (command === undefined) {
           return (
-            <div key={i} className="flex gap-3 text-muted">
+            <div key={i} className={`flex gap-3 ${/^(warn|error|fatal)/i.test(e.severity_text ?? "") ? "font-semibold text-warn-ink" : "text-muted"}`}>
               <span className="min-w-0 flex-1 whitespace-pre-wrap break-words"># {e._msg}</span>
               {time}
             </div>
@@ -95,6 +133,6 @@ export function TerminalView({
           </div>
         );
       })}
-    </div>
+    </>
   );
 }

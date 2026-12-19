@@ -145,8 +145,9 @@ function App() {
   const dashboards = useDashboards();
   const frontend = useFrontendApps(!guest);
   const theme = useTheme();
-  const range = useRange();
   const loc = useLocation();
+  // A dashboard can open with its own range, so ask for the list before the range.
+  const range = useRange(dashboards.data?.find((d) => loc.pathname === `/d/${d.id}`)?.range);
   const version = useVersion();
   const alerts = useAlerts(me.data?.role !== "viewer");
   // Info alerts stay on the Alerts page; only warn and page show in the nav.
@@ -168,7 +169,9 @@ function App() {
   const editor = can(me.data?.role, "editor");
   const admin = can(me.data?.role, "admin");
   const showRange = usesRange(loc.pathname);
-  const keep = (to: string) => `${to}${range.label !== "1h" ? `?range=${range.label}` : ""}`;
+  // Only a range someone picked follows them to other pages, not a dashboard's default.
+  const picked = new URLSearchParams(loc.search).get("range");
+  const keep = (to: string) => `${to}${picked && (picked !== "1h" || to.startsWith("/d/")) ? `?range=${picked}` : ""}`;
   const ThemeIcon = theme.theme === "dark" ? Moon : theme.theme === "light" ? Sun : Monitor;
   const nextTheme = theme.theme === "system" ? "dark" : theme.theme === "dark" ? "light" : "system";
 

@@ -324,13 +324,14 @@ func New(opts Options) http.Handler {
 			Title       string `json:"title"`
 			Description string `json:"description,omitempty"`
 			Group       string `json:"group,omitempty"`
+			Range       string `json:"range,omitempty"`
 		}
 		list := []summary{}
 		for _, d := range opts.Dashboards.List() {
 			if d.Hidden {
 				continue
 			}
-			list = append(list, summary{d.ID, d.Title, d.Description, d.Group})
+			list = append(list, summary{d.ID, d.Title, d.Description, d.Group, d.Range})
 		}
 		writeJSON(w, list)
 	})

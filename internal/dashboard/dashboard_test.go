@@ -59,6 +59,28 @@ func TestParseErrors(t *testing.T) {
 		"field must name":   "id: a\ntitle: A\npanels: [{title: x, type: countries, query: '*', field: 'a) | x'}]",
 		"only for countr":   "id: a\ntitle: A\npanels: [{title: x, query: up, field: ip}]",
 		"must start with":   "id: a\ntitle: A\npanels: [{title: x, type: logs, query: '*', link: 'javascript:alert(1)'}]",
+		"range must be":     "id: a\ntitle: A\nrange: 5d\npanels: [{title: x, query: up}]",
+		"has no title":      "id: a\ntitle: A\nsections: [{panels: [{title: x, query: up}]}]",
+		`"s": no panels`:    "id: a\ntitle: A\nsections: [{title: s}]",
+		"used twice":        "id: a\ntitle: A\nsections: [{title: s, id: b, panels: [{title: x, query: up}]}, {title: t, id: b, panels: [{title: x, query: up}]}]",
+		"id must be":        "id: a\ntitle: A\nsections: [{title: s, id: 'A b', panels: [{title: x, query: up}]}]",
+		`panel "deep": no`:  "id: a\ntitle: A\nsections: [{title: s, panels: [{title: deep}]}]",
+		"dashboard's var":   "id: a\ntitle: A\npanels: [{title: x, query: up}]\ndetail: {variable: ip, panels: [{title: x, query: up}]}",
+		"detail: no panels": "id: a\ntitle: A\nvariables: [ip]\npanels: [{title: x, query: up}]\ndetail: {variable: ip}",
+		`panel "in": no`:    "id: a\ntitle: A\nvariables: [ip]\npanels: [{title: x, query: up}]\ndetail: {variable: ip, panels: [{title: in}]}",
+		"source must be":    "id: a\ntitle: A\npanels: [{title: x, query: up, source: sql}]",
+		"source is only":    "id: a\ntitle: A\npanels: [{title: x, type: logs, query: '*', source: logs}]",
+		"columns go with":   "id: a\ntitle: A\npanels: [{title: x, type: table, query: '*', source: logs}]",
+		"field and a title": "id: a\ntitle: A\npanels: [{title: x, type: table, query: '*', source: logs, columns: [{field: 'a b', title: A}]}]",
+		"column format":     "id: a\ntitle: A\npanels: [{title: x, type: table, query: '*', source: logs, columns: [{field: a, title: A, format: html}]}]",
+		"page of this site": "id: a\ntitle: A\npanels: [{title: x, type: table, query: '*', source: logs, columns: [{field: a, title: A, link: 'https://evil.example'}]}]",
+		"no checks":         "id: a\ntitle: A\npanels: [{title: x, type: status}]",
+		"not a query":       "id: a\ntitle: A\npanels: [{title: x, type: status, query: up}]",
+		"only for status":   "id: a\ntitle: A\npanels: [{title: x, query: up, checks: [{title: c}]}]",
+		"below, above":      "id: a\ntitle: A\npanels: [{type: status, checks: [{title: c, query: up, problem: p}]}]",
+		"level must be":     "id: a\ntitle: A\npanels: [{type: status, checks: [{title: c, query: up, problem: p, below: 1, level: page}]}]",
+		"no section has id": "id: a\ntitle: A\npanels: [{type: status, checks: [{title: c, query: up, problem: p, below: 1, link: '#x'}]}]",
+		"?, / or #":         "id: a\ntitle: A\npanels: [{type: status, checks: [{title: c, query: up, problem: p, below: 1, link: 'javascript:x'}]}]",
 		"site)":             "id: a\ntitle: A\npanels: [{title: x, type: logs, query: '*', link: '//evil.example/{b}'}]",
 	}
 	for want, body := range tests {
@@ -78,5 +100,37 @@ func TestTerminalFieldDefaults(t *testing.T) {
 	}
 	if got, want := *d.Panels[1].Terminal, (TerminalFields{Prompt: "prompt", Command: "cmd", Output: "output", Note: "how"}); got != want {
 		t.Errorf("set = %+v, want %+v", got, want)
+	}
+}
+
+func TestSectionsAndDetail(t *testing.T) {
+	d, err := Parse([]byte(`
+id: a
+title: A
+range: 7d
+variables: [ip]
+sections:
+  - title: Health
+    id: health
+    collapsed: true
+    panels:
+      - {type: status, checks: [{title: Up, query: up, below: 1, problem: Down, link: "#health"}]}
+detail:
+  variable: ip
+  panels:
+    - {title: Who, type: stat, source: logs, query: "*", columns: [{field: n, title: Lines, format: short}]}
+    - {title: Replay, type: terminal, query: "*", terminal: {group: session}}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Panels == nil {
+		t.Error("panels would be null in JSON")
+	}
+	if w := d.Sections[0].Panels[0].Width; w != 6 {
+		t.Errorf("a section's panel has width %d, want the default", w)
+	}
+	if g := d.Detail.Panels[1].Terminal; g.Group != "session" || g.Command != "line" {
+		t.Errorf("terminal = %+v", g)
 	}
 }

@@ -1,0 +1,200 @@
+import { useQuery } from "@tanstack/react-query";
+import { useContext, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router";
+import { api, type Column, type LogEntry, type Panel as PanelSpec } from "../lib/api";
+import { countryName } from "../lib/countries";
+import { agoWords, fillLink, formatValue } from "../lib/format";
+import { bucket, perBucket, RANGES, lastWords, withRange } from "../lib/time";
+import { Empty, Problem } from "./Panel";
+import { ThemeContext } from "./theme";
+import { TimeChart } from "./TimeChart";
+import { badgeTone } from "./ui";
+
+/** Panels whose numbers, rows and bars come from a LogsQL query. Field values are only ever shown as text. */
+
+interface Props {
+  panel: PanelSpec;
+  query: string;
+  rangeSeconds: number;
+}
+
+const REFRESH = 30_000;
+const ROWS = 200;
+
+function useRows(query: string, rangeSeconds: number, limit: number) {
+  return useQuery({
+    queryKey: ["rows", query, rangeSeconds, limit],
+    queryFn: ({ signal }) => {
+      const end = Math.floor(Date.now() / 1000);
+      return api.rows(query, end - rangeSeconds, end, limit, signal);
+    },
+    refetchInterval: REFRESH,
+    placeholderData: (prev) => prev,
+  });
+}
+
+/** useCountries looks up every address the country columns show, in one request. */
+function useCountries(columns: Column[], rows: LogEntry[]): Record<string, string> | undefined {
+  const fields = columns.filter((c) => c.format === "country").map((c) => c.field);
+  const ips = [...new Set(rows.flatMap((r) => fields.map((f) => r[f]).filter(Boolean)))].sort();
+  const q = useQuery({
+    queryKey: ["geo", ips],
+    queryFn: ({ signal }) => api.countries(ips, signal),
+    enabled: ips.length > 0,
+    staleTime: Infinity,
+    placeholderData: (prev) => prev,
+  });
+  return q.error ? {} : q.data;
+}
+
+const TEXT = new Set(["", "text", "time", "country", "badge"]);
+const isNumber = (c: Column) => !TEXT.has(c.format ?? "");
+
+function tone(c: Column, v: string | undefined) {
+  const n = Number(v);
+  if (c.bad != null && n >= c.bad) return "text-bad";
+  if (c.warn != null && n >= c.warn) return "text-warn-ink";
+  return "";
+}
+
+function localTime(iso: string) {
+  return new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+/** Value draws one field of a row as its column says. */
+export function Value({ column: c, row, countries }: { column: Column; row: LogEntry; countries?: Record<string, string> }) {
+  const v = row[c.field];
+  if (v === undefined || v === "") return <span className="text-muted">–</span>;
+  if (c.format === "country") return <>{countries ? countryName(countries[v] ?? "") : "…"}</>;
+  if (c.format === "badge") {
+    return <span className={`inline-block max-w-full rounded-md ${v.length < 24 ? "whitespace-nowrap" : ""} px-1.5 py-0.5 text-xs font-medium ${c.highlight?.includes(v) ? badgeTone.info : badgeTone.neutral}`}>{v}</span>;
+  }
+  if (c.format === "time") {
+    if (Number.isNaN(Date.parse(v)) || Date.parse(v) <= 0) return <span className="text-muted">–</span>;
+    return (
+      <time dateTime={v} title={new Date(v).toLocaleString()}>
+        <span className="whitespace-nowrap">{localTime(v)}</span> <span className="whitespace-nowrap text-xs font-normal text-muted">{agoWords(v)}</span>
+      </time>
+    );
+  }
+  if (isNumber(c)) return <>{Number.isNaN(Number(v)) ? v : formatValue(Number(v), c.format)}</>;
+  return <>{v}</>;
+}
+
+/** LogStats shows the fields of a query's first row as numbers side by side. */
+export function LogStats({ panel, query, rangeSeconds }: Props) {
+  const columns = panel.columns ?? [];
+  const q = useRows(query, rangeSeconds, 1);
+  const row = q.data?.[0] ?? {};
+  const countries = useCountries(columns, [row]);
+  const range = RANGES.find((r) => r.seconds === rangeSeconds);
+  if (q.error) return <Problem error={q.error} />;
+  if (!q.data) return <div className="h-14 animate-pulse rounded-lg bg-panel-2" />;
+  return (
+    <>
+      <dl className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-[repeat(auto-fit,minmax(6rem,1fr))]">
+        {columns.map((c, i) => (
+          <div key={i} className="flex min-w-0 flex-col">
+            <dt className="text-xs text-muted">{c.title}</dt>
+            <dd className={`min-w-0 break-words font-semibold ${isNumber(c) ? "text-2xl" : "pt-1 text-base leading-6"} ${tone(c, row[c.field])}`}>
+              <Value column={c} row={row} countries={countries} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {range && <p className="mt-3 text-xs text-muted">Counted over the {lastWords(range.label)}</p>}
+    </>
+  );
+}
+
+/** LogTable is a row per result of a query, with named columns. On phones each row stacks. */
+export function LogTable({ panel, query, rangeSeconds }: Props) {
+  const [params] = useSearchParams();
+  const columns = panel.columns ?? [];
+  const q = useRows(query, rangeSeconds, ROWS);
+  const countries = useCountries(columns, q.data ?? []);
+  if (q.error) return <Problem error={q.error} />;
+  if (!q.data) return <div className="h-24 animate-pulse rounded-lg bg-panel-2" />;
+  if (!q.data.length) return <Empty text={panel.empty} />;
+  const cell = (c: Column, row: LogEntry): ReactNode => {
+    const value = <Value column={c} row={row} countries={countries} />;
+    const to = c.link && row[c.field] ? fillLink(c.link, row) : undefined;
+    if (!to) return value;
+    return (
+      <Link to={withRange(to, params.get("range"))} className="font-medium text-accent hover:underline">
+        {value}
+      </Link>
+    );
+  };
+  return (
+    <div className="max-h-[32rem] overflow-auto">
+      <table className="w-full text-sm max-md:block">
+        <thead className="max-md:sr-only">
+          <tr className="border-b border-line text-left text-xs text-muted">
+            {columns.map((c, i) => (
+              <th key={i} scope="col" className={`py-1.5 pr-4 font-medium last:pr-0 ${isNumber(c) ? "text-right" : ""}`}>
+                {c.title}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="max-md:block">
+          {q.data.map((row, i) => (
+            <tr key={i} className="border-b border-line last:border-0 hover:bg-panel-2/70 max-md:flex max-md:flex-wrap max-md:gap-x-4 max-md:gap-y-0.5 max-md:py-2.5">
+              {columns.map((c, n) => (
+                <td
+                  key={n}
+                  className={`break-words align-top md:py-2 md:pr-4 md:last:pr-0 ${isNumber(c) ? "tabular-nums md:text-right" : ""} ${row[c.field] ? "" : "max-md:hidden"} ${tone(c, row[c.field])}`}
+                >
+                  {n > 0 && <span className="text-xs text-muted md:hidden">{c.title} </span>}
+                  {cell(c, row)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {q.data.length >= ROWS && <p className="pt-2 text-xs text-muted">Only the first {ROWS} are shown.</p>}
+    </div>
+  );
+}
+
+/** LogBars counts a query's lines over time, as bars. */
+export function LogBars({ panel, query, rangeSeconds }: Props) {
+  const theme = useContext(ThemeContext);
+  const size = bucket(rangeSeconds);
+  const q = useQuery({
+    queryKey: ["bars", query, rangeSeconds],
+    queryFn: async ({ signal }) => {
+      const end = Math.floor(Date.now() / 1000);
+      // The first bar is cut short by the range, so that the total is the range's.
+      const first = Math.floor((end - rangeSeconds) / size) * size;
+      const counts = new Map((await api.hits(query, end - rangeSeconds, end, size, signal)).map((h) => [h.t, h.n]));
+      const starts = Array.from({ length: Math.floor((end - first) / size) + 1 }, (_, i) => first + i * size);
+      return { starts, values: starts.map((t) => counts.get(t) ?? 0) };
+    },
+    refetchInterval: REFRESH,
+    placeholderData: (prev) => prev,
+  });
+  if (q.error) return <Problem error={q.error} />;
+  if (!q.data) return <div className="h-40 animate-pulse rounded-lg bg-panel-2" />;
+  const { starts, values } = q.data;
+  const total = values.reduce((a, b) => a + b, 0);
+  if (!total) return <Empty text={panel.empty} />;
+  return (
+    <div role="img" aria-label={`${panel.title}, ${perBucket(size)}: ${total.toLocaleString()} in total, at most ${Math.max(...values).toLocaleString()}`}>
+      <p className="mb-1 text-xs text-muted">
+        {total.toLocaleString()} in total, shown {perBucket(size)}
+      </p>
+      <TimeChart
+        times={starts.map((t) => t + size / 2)}
+        series={[{ label: panel.legend ?? panel.title, values: values.map((v) => v || null) }]}
+        unit={panel.unit}
+        theme={theme}
+        height={160}
+        bars={size}
+        window={[starts[0], starts[starts.length - 1] + size]}
+      />
+    </div>
+  );
+}

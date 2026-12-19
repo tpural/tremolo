@@ -50,7 +50,7 @@ export default function CountriesPanel({ panel, query, rangeSeconds }: { panel: 
 
   if (q.error) return <Problem error={q.error} />;
   if (!q.data) return <div className="h-72 animate-pulse rounded-lg bg-panel-2" />;
-  if (!q.data.total) return <Empty />;
+  if (!q.data.total) return <Empty text={panel.empty} />;
   const { total, countries } = q.data;
   const hovered = over && known.get(over.code);
   const most = Math.max(...countries.map((c) => c.addresses.length));

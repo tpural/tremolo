@@ -406,11 +406,21 @@ export interface TerminalFields {
   command: string;
   output: string;
   note?: string;
+  /** Lines with the same value go together under a heading. */
+  group?: string;
 }
 
 export interface Panel {
   title: string;
-  type: "timeseries" | "stat" | "table" | "logs" | "terminal" | "countries";
+  type: "timeseries" | "stat" | "table" | "logs" | "terminal" | "countries" | "status";
+  /** A line of text under the title. */
+  help?: string;
+  /** Shown instead of "No data". */
+  empty?: string;
+  /** Timeseries, stat and table panels: what the query reads (default metrics). */
+  source?: "metrics" | "logs";
+  columns?: Column[];
+  checks?: Check[];
   /** Countries panels: the log field holding an IP address. */
   field?: string;
   terminal?: TerminalFields;
@@ -431,10 +441,57 @@ export interface Dashboard {
   description?: string;
   group?: string;
   variables?: string[];
+  /** The time range the page opens with (default 1h). */
+  range?: string;
+  panels: Panel[];
+  sections?: Section[];
+  detail?: Detail;
+}
+
+export interface Section {
+  title: string;
+  id?: string;
+  help?: string;
+  collapsed?: boolean;
   panels: Panel[];
 }
 
-export type DashboardSummary = Omit<Dashboard, "panels" | "variables">;
+/** A page about one thing, shown in place of the dashboard while its variable has a value. */
+export interface Detail {
+  variable: string;
+  back?: string;
+  label?: string;
+  help?: string;
+  panels: Panel[];
+  sections?: Section[];
+}
+
+/** One field of the rows a LogsQL query returns. */
+export interface Column {
+  field: string;
+  title: string;
+  format?: string;
+  link?: string;
+  highlight?: string[];
+  warn?: number;
+  bad?: number;
+}
+
+/** A number that's a problem below or above a limit. */
+export interface Check {
+  title: string;
+  /** What to say when it's fine. */
+  ok?: string;
+  source?: "metrics" | "logs";
+  query: string;
+  below?: number;
+  above?: number;
+  problem: string;
+  level?: "bad" | "warn";
+  link?: string;
+}
+
+export type DashboardSummary = Omit<Dashboard, "panels" | "variables" | "sections" | "detail">;
 
 export interface Series {
   metric: Record<string, string>;
@@ -693,6 +750,15 @@ export const api = {
     const text = await res.text();
     if (!res.ok) throw new ApiError(text || res.statusText, res.status);
     return parseLogLines(text).sort((a, b) => (a._time < b._time ? 1 : -1));
+  },
+
+  /** rows reads a query's results in the order it returns them, e.g. from a stats pipe. */
+  async rows(query: string, start: number, end: number, limit: number, signal?: AbortSignal): Promise<LogEntry[]> {
+    const params = new URLSearchParams({ query, start: String(start), end: String(end), limit: String(limit) });
+    const res = await fetch(`/api/logs/query?${params}`, { signal });
+    const text = await res.text();
+    if (!res.ok) throw new ApiError(text || res.statusText, res.status);
+    return parseLogLines(text);
   },
 
   /** hits counts matching lines per step, for a volume histogram. */
