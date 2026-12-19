@@ -57,6 +57,12 @@ export function ago(iso?: string, now = Date.now()): string {
   return duration(Math.max(0, (now - t) / 1000));
 }
 
+/** pause writes the time between two commands, e.g. "+0.5s", "+5s" or "+1m 22s". */
+export function pause(ms: number): string {
+  const s = Math.max(0, ms) / 1000;
+  return `+${s < 1 ? `${s.toFixed(1)}s` : duration(s < 10 ? Math.round(s * 10) / 10 : Math.round(s)).replace(".0s", "s")}`;
+}
+
 /** agoWords is ago for a sentence: "just now" or "3h 5m ago". */
 export function agoWords(iso?: string, now = Date.now()): string {
   const t = Date.parse(iso ?? "");

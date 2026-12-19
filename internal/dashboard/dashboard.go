@@ -114,6 +114,8 @@ type TerminalFields struct {
 	Note    string `json:"note,omitempty"`
 	// Group puts lines with the same value, e.g. a session id, together under a heading.
 	Group string `json:"group,omitempty"`
+	// Duration is the field with how many milliseconds a command ran. Setting it shows the pause before each command.
+	Duration string `json:"duration,omitempty"`
 }
 
 // Column is one field of the rows a LogsQL query returns.
@@ -124,6 +126,8 @@ type Column struct {
 	Format string `json:"format,omitempty"`
 	// Link makes the value a link built from the row's fields, as Panel.Link.
 	Link string `json:"link,omitempty"`
+	// Copy, on a table, adds buttons that copy a value or the whole column.
+	Copy bool `json:"copy,omitempty"`
 	// Highlight lists the values a badge makes stand out.
 	Highlight []string `json:"highlight,omitempty"`
 	Warn      *float64 `json:"warn,omitempty"`
@@ -324,7 +328,7 @@ func checkPanel(p *Panel) []error {
 	if p.Type == "terminal" {
 		t := TerminalFields{Prompt: "prompt", Command: "line", Output: "output"}
 		if p.Terminal != nil {
-			t.Note, t.Group = p.Terminal.Note, p.Terminal.Group
+			t.Note, t.Group, t.Duration = p.Terminal.Note, p.Terminal.Group, p.Terminal.Duration
 			for dst, src := range map[*string]string{&t.Prompt: p.Terminal.Prompt, &t.Command: p.Terminal.Command, &t.Output: p.Terminal.Output} {
 				if src != "" {
 					*dst = src
@@ -404,6 +408,9 @@ func checkColumns(p *Panel) []error {
 		}
 		if c.Link != "" && !siteLink(c.Link) {
 			errs = append(errs, fmt.Errorf("panel %q: link must start with ? or / (a page of this site)", p.Title))
+		}
+		if c.Copy && p.Type != "table" {
+			errs = append(errs, fmt.Errorf("panel %q: copy is only for table columns", p.Title))
 		}
 	}
 	return errs

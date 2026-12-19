@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useContext, type ReactNode } from "react";
+import { Check, Copy, TriangleAlert } from "lucide-react";
+import { useContext, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, type Column, type LogEntry, type Panel as PanelSpec } from "../lib/api";
 import { countryName } from "../lib/countries";
@@ -81,6 +82,28 @@ export function Value({ column: c, row, countries }: { column: Column; row: LogE
   return <>{v}</>;
 }
 
+/** CopyIcon is a small button that copies text, and says so. */
+function CopyIcon({ text, label }: { text: string; label: string }) {
+  const [done, setDone] = useState(false);
+  const Icon = done ? Check : Copy;
+  return (
+    <button
+      type="button"
+      aria-label={done ? "Copied" : label}
+      title={done ? "Copied" : label}
+      onClick={() =>
+        navigator.clipboard?.writeText(text).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1200);
+        })
+      }
+      className="ml-1 inline-flex size-6 items-center justify-center rounded-md align-middle text-muted hover:bg-panel-2 hover:text-fg"
+    >
+      <Icon className="size-3.5" />
+    </button>
+  );
+}
+
 /** LogStats shows the fields of a query's first row as numbers side by side. */
 export function LogStats({ panel, query, rangeSeconds }: Props) {
   const columns = panel.columns ?? [];
@@ -92,12 +115,15 @@ export function LogStats({ panel, query, rangeSeconds }: Props) {
   if (!q.data) return <div className="h-14 animate-pulse rounded-lg bg-panel-2" />;
   return (
     <>
-      <dl className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-[repeat(auto-fit,minmax(6rem,1fr))]">
+      <dl
+        className={`grid grid-cols-2 gap-x-5 gap-y-4 ${columns.every(isNumber) ? "sm:grid-cols-[repeat(auto-fit,minmax(5rem,1fr))]" : "sm:grid-cols-[repeat(auto-fit,minmax(6rem,1fr))]"}`}
+      >
         {columns.map((c, i) => (
           <div key={i} className="flex min-w-0 flex-col">
             <dt className="text-xs text-muted">{c.title}</dt>
-            <dd className={`min-w-0 break-words font-semibold ${isNumber(c) ? "text-2xl" : "pt-1 text-base leading-6"} ${tone(c, row[c.field])}`}>
+            <dd className={`min-w-0 break-words font-semibold ${isNumber(c) ? "text-2xl" : "pt-1 text-sm leading-6"} ${tone(c, row[c.field])}`}>
               <Value column={c} row={row} countries={countries} />
+              {tone(c, row[c.field]) && <TriangleAlert className="ml-1.5 inline size-4 align-baseline" aria-label="needs a look" />}
             </dd>
           </div>
         ))}
@@ -134,6 +160,7 @@ export function LogTable({ panel, query, rangeSeconds }: Props) {
             {columns.map((c, i) => (
               <th key={i} scope="col" className={`py-1.5 pr-4 font-medium last:pr-0 ${isNumber(c) ? "text-right" : ""}`}>
                 {c.title}
+                {c.copy && <CopyIcon label={`Copy every ${c.title.toLowerCase()}`} text={[...new Set(q.data.map((r) => r[c.field]).filter(Boolean))].join("\n")} />}
               </th>
             ))}
           </tr>
@@ -147,7 +174,8 @@ export function LogTable({ panel, query, rangeSeconds }: Props) {
                   className={`break-words align-top md:py-2 md:pr-4 md:last:pr-0 ${isNumber(c) ? "tabular-nums md:text-right" : ""} ${row[c.field] ? "" : "max-md:hidden"} ${tone(c, row[c.field])}`}
                 >
                   {n > 0 && <span className="text-xs text-muted md:hidden">{c.title} </span>}
-                  {cell(c, row)}
+                  {c.copy ? <span className="font-mono text-xs break-all">{cell(c, row)}</span> : cell(c, row)}
+                  {c.copy && row[c.field] && <CopyIcon label={`Copy ${c.title.toLowerCase()}`} text={row[c.field]} />}
                 </td>
               ))}
             </tr>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { LogEntry, TerminalFields } from "../lib/api";
+import { duration, pause } from "../lib/format";
 
 // Outputs longer than this many lines start folded.
 const FOLD = 12;
@@ -26,6 +27,28 @@ export function groups(lines: LogEntry[], field: string | undefined): LogEntry[]
     else out.set(k, [e]);
   }
   return [...out.values()];
+}
+
+/**
+ * pauses is how many ms passed between one command finishing and the next one
+ * starting, by line. A line's time is when its command finished. Undefined for
+ * the first command, other lines, and commands that ran at the same time.
+ */
+export function pauses(lines: LogEntry[], fields: TerminalFields): (number | undefined)[] {
+  let last: number | undefined;
+  return lines.map((e) => {
+    if (!fields.duration || e[fields.command] === undefined) return undefined;
+    const end = Date.parse(e._time ?? "");
+    const gap = last === undefined ? undefined : end - Number(e[fields.duration] ?? 0) - last;
+    if (!Number.isNaN(end)) last = end;
+    return gap === undefined || Number.isNaN(gap) || gap < 0 ? undefined : gap;
+  });
+}
+
+/** between is how long after one group's last line the next group starts, in words. */
+function between(before: LogEntry[], after: LogEntry[]) {
+  const ms = Date.parse(after[0]._time ?? "") - Date.parse(before[before.length - 1]._time ?? "");
+  return Number.isNaN(ms) || ms < 0 ? "" : `${ms < 1000 ? "under 1s" : duration(Math.round(ms / 1000)).replace(".0s", "s")} after the one before`;
 }
 
 function day(iso: string | undefined) {
@@ -89,6 +112,7 @@ export function TerminalView({
                 {fields.group} {n + 1} of {all.length}
               </span>
               <span className="text-muted">{day(g[0]._time)}</span>
+              {fields.duration && n > 0 && <span className="text-muted">{between(all[n - 1], g)}</span>}
             </p>
           )}
           <Lines lines={g} fields={fields} />
@@ -99,6 +123,7 @@ export function TerminalView({
 }
 
 function Lines({ lines, fields }: { lines: LogEntry[]; fields: TerminalFields }) {
+  const gaps = pauses(lines, fields);
   return (
     <>
       {lines.map((e, i) => {
@@ -126,6 +151,11 @@ function Lines({ lines, fields }: { lines: LogEntry[]; fields: TerminalFields })
               </span>
               <span className="ml-auto flex min-w-0 max-w-full items-baseline gap-2 text-[11px]">
                 {note && <span className="min-w-0 break-words text-accent">{note}</span>}
+                {gaps[i] !== undefined && (
+                  <span className="shrink-0 text-muted tabular-nums" title="Time since the command before it finished">
+                    {pause(gaps[i])}
+                  </span>
+                )}
                 {time}
               </span>
             </div>

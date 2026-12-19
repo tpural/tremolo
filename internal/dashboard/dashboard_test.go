@@ -73,6 +73,7 @@ func TestParseErrors(t *testing.T) {
 		"columns go with":   "id: a\ntitle: A\npanels: [{title: x, type: table, query: '*', source: logs}]",
 		"field and a title": "id: a\ntitle: A\npanels: [{title: x, type: table, query: '*', source: logs, columns: [{field: 'a b', title: A}]}]",
 		"column format":     "id: a\ntitle: A\npanels: [{title: x, type: table, query: '*', source: logs, columns: [{field: a, title: A, format: html}]}]",
+		"only for table":    "id: a\ntitle: A\npanels: [{title: x, type: stat, query: '*', source: logs, columns: [{field: a, title: A, copy: true}]}]",
 		"page of this site": "id: a\ntitle: A\npanels: [{title: x, type: table, query: '*', source: logs, columns: [{field: a, title: A, link: 'https://evil.example'}]}]",
 		"no checks":         "id: a\ntitle: A\npanels: [{title: x, type: status}]",
 		"not a query":       "id: a\ntitle: A\npanels: [{title: x, type: status, query: up}]",
@@ -119,7 +120,7 @@ detail:
   variable: ip
   panels:
     - {title: Who, type: stat, source: logs, query: "*", columns: [{field: n, title: Lines, format: short}]}
-    - {title: Replay, type: terminal, query: "*", terminal: {group: session}}
+    - {title: Replay, type: terminal, query: "*", terminal: {group: session, duration: ms}}
 `))
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +131,7 @@ detail:
 	if w := d.Sections[0].Panels[0].Width; w != 6 {
 		t.Errorf("a section's panel has width %d, want the default", w)
 	}
-	if g := d.Detail.Panels[1].Terminal; g.Group != "session" || g.Command != "line" {
+	if g := d.Detail.Panels[1].Terminal; g.Group != "session" || g.Duration != "ms" || g.Command != "line" {
 		t.Errorf("terminal = %+v", g)
 	}
 }

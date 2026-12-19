@@ -157,3 +157,8 @@ describe("dashboard checks and built-in variables", () => {
     expect(agoWords("nonsense", now)).toBe("");
   });
 });
+
+it("writes pauses", async () => {
+  const { pause } = await import("./format");
+  expect([0, 547, 5000, 5300, 69_600, 82_000].map(pause)).toEqual(["+0.0s", "+0.5s", "+5s", "+5.3s", "+1m 10s", "+1m 22s"]);
+});

@@ -408,6 +408,8 @@ export interface TerminalFields {
   note?: string;
   /** Lines with the same value go together under a heading. */
   group?: string;
+  /** The field with how many ms a command ran; set, the pause before each command shows. */
+  duration?: string;
 }
 
 export interface Panel {
@@ -472,6 +474,8 @@ export interface Column {
   title: string;
   format?: string;
   link?: string;
+  /** Tables: buttons that copy a value or the whole column. */
+  copy?: boolean;
   highlight?: string[];
   warn?: number;
   bad?: number;

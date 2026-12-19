@@ -107,6 +107,7 @@ detail:
 | `field`, `title` | The row's field, and its heading |
 | `format` | `text` (default), `time`, `country` (of an IP address), `badge`, or any `unit` |
 | `link` | Makes the value a link, as a panel's `link` |
+| `copy` | On a table, adds buttons that copy a value or the whole column |
 | `highlight` | The values a `badge` makes stand out |
 | `warn` / `bad` | Thresholds that color the value |
 
@@ -194,4 +195,6 @@ one session with a variable, as below (an empty `$session` becomes `""`).
           output: output
           note: answer      # optional; no note by default
           group: session    # optional: lines with the same value go together, as "Session 1 of 3"
+          duration: ms      # optional: the field with how many ms a command ran. Shows the pause
+                            # before each command ("+5s") and the time between groups
 ```
