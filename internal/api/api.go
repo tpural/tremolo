@@ -74,6 +74,8 @@ type Options struct {
 	Agents *agents.Service
 	// Coverage finds gaps in what tremolo observes, for agents; nil turns it off.
 	Coverage *coverage.Source
+	// Countries finds addresses' countries; nil turns country panels off.
+	Countries Countries
 	// Limits apply to every query; AssistantLimits to assistant tokens'.
 	// Zero values take DefaultLimits and AssistantLimits.
 	Limits          Limits
@@ -158,6 +160,7 @@ func New(opts Options) http.Handler {
 			apiError(w, http.StatusNotFound, "trace storage is not enabled")
 		})
 	}
+	geoRoutes(mux, opts)
 	if opts.Frontend != nil {
 		frontendRoutes(mux, opts)
 	}

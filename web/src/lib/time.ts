@@ -23,7 +23,9 @@ export function usesRange(path: string): boolean {
 
 /** withRange keeps the range in a link to a page that reads it. */
 export function withRange(to: string, range: string | null): string {
-  if (!range || range === "1h" || !usesRange(to.split("?")[0])) return to;
+  if (!range || range === "1h" || /[?&]range=/.test(to)) return to;
+  // A link that starts with "?" stays on the page it's on.
+  if (!to.startsWith("?") && !usesRange(to.split("?")[0])) return to;
   return `${to}${to.includes("?") ? "&" : "?"}range=${range}`;
 }
 

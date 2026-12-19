@@ -33,6 +33,7 @@ import (
 	"github.com/tpural/tremolo/internal/coverage"
 	"github.com/tpural/tremolo/internal/dashboard"
 	"github.com/tpural/tremolo/internal/frontend"
+	"github.com/tpural/tremolo/internal/geo"
 	"github.com/tpural/tremolo/internal/heartbeat"
 	"github.com/tpural/tremolo/internal/hosts"
 	"github.com/tpural/tremolo/internal/ingest"
@@ -72,6 +73,7 @@ func run(ctx context.Context, args []string) error {
 	dataDir := fset.String("data-dir", "", "directory for tremolo's database (users, alerts, history, maintenance); empty keeps it in memory")
 	runbooksDir := fset.String("runbooks-dir", "", "directory of runbooks (.md) added on start when missing; after that they're edited in tremolo")
 	dashboards := fset.String("dashboards", "", "directory of extra dashboards (YAML); they replace built-ins with the same id")
+	countryDB := fset.String("country-db", "/country.mmdb", "country database (MaxMind format) for countries panels; missing turns them off")
 	resetAdmin := fset.Bool("reset-admin", false, "if every admin is locked out: make the user admin an admin again, with the password in $TREMOLO_ADMIN_PASSWORD")
 	historyRetention := fset.Duration("history-retention", 365*24*time.Hour, "how long resolved alerts and the audit log are kept")
 	hostLookback := fset.Duration("host-lookback", 30*24*time.Hour, "how long a host that stopped sending metrics stays listed (as unreachable); match metrics retention")
@@ -317,7 +319,14 @@ func run(ctx context.Context, args []string) error {
 	if *guestListen != "" && guestPassword == "" {
 		return errors.New("--guest-listen needs $TREMOLO_GUEST_PASSWORD, the password guests share")
 	}
+	var countries api.Countries
+	if d, err := geo.Open(*countryDB); err == nil {
+		countries = d
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		log.Warn("countries panels are off", "err", err)
+	}
 	opts := api.Options{
+		Countries:     countries,
 		GuestPassword: guestPassword,
 		Agents:        work,
 		Coverage:      cover,

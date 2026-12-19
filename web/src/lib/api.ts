@@ -410,7 +410,9 @@ export interface TerminalFields {
 
 export interface Panel {
   title: string;
-  type: "timeseries" | "stat" | "table" | "logs" | "terminal";
+  type: "timeseries" | "stat" | "table" | "logs" | "terminal" | "countries";
+  /** Countries panels: the log field holding an IP address. */
+  field?: string;
   terminal?: TerminalFields;
   /** Logs panels: an "open" link per line, e.g. "?session={session}". */
   link?: string;
@@ -720,6 +722,9 @@ export const api = {
     return parseLogLines(text);
   },
 
+  /** countries finds which country each address is in, by its two-letter code. Unknown ones are left out. */
+  countries: (ips: string[], signal?: AbortSignal) =>
+    request<{ countries: Record<string, string> }>("POST", "/api/geo", { ips }, signal).then((r) => r.countries),
   async fieldValues(query: string, field: string, start: number, end: number, signal?: AbortSignal, limit = 50) {
     const params = new URLSearchParams({ query, field, start: String(start), end: String(end), limit: String(limit) });
     const res = await fetch(`/api/logs/field_values?${params}`, { signal });

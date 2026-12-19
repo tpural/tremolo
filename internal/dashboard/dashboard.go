@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -35,9 +36,9 @@ type Dashboard struct {
 // Panel is one chart, number, table or log view.
 type Panel struct {
 	Title string `json:"title"`
-	// Type is timeseries, stat, table, logs or terminal.
+	// Type is timeseries, stat, table, logs, terminal or countries.
 	Type string `json:"type"`
-	// Query is MetricsQL (PromQL) for metric panels and LogsQL for logs and terminal panels.
+	// Query is MetricsQL (PromQL) for metric panels and LogsQL for logs, terminal and countries panels.
 	Query string `json:"query"`
 	// Legend names each series, e.g. "{{pod}}".
 	Legend string `json:"legend,omitempty"`
@@ -52,8 +53,10 @@ type Panel struct {
 	Bad  *float64 `json:"bad,omitempty"`
 	// Terminal names the log fields a terminal panel draws.
 	Terminal *TerminalFields `json:"terminal,omitempty"`
+	// Field, on a countries panel, is the log field holding an IP address.
+	Field string `json:"field,omitempty"`
 	// Link, on a logs panel, gives each line an "open" link built from its
-	// fields, e.g. "?session={session}" to fill this dashboard's $session.
+	// fields (on a countries panel, each address, from Field), e.g. "?session={session}" to fill this dashboard's $session.
 	// It must start with "?" or "/" (a page of this site).
 	Link string `json:"link,omitempty"`
 }
@@ -69,7 +72,9 @@ type TerminalFields struct {
 	Note    string `json:"note,omitempty"`
 }
 
-var panelTypes = []string{"timeseries", "stat", "table", "logs", "terminal"}
+var panelTypes = []string{"timeseries", "stat", "table", "logs", "terminal", "countries"}
+
+var fieldName = regexp.MustCompile(`^[A-Za-z_][\w.]*$`)
 
 // Store holds dashboards by id.
 type Store struct {
@@ -173,9 +178,16 @@ func Parse(b []byte) (Dashboard, error) {
 		} else if p.Terminal != nil {
 			errs = append(errs, fmt.Errorf("panel %q: terminal is only for terminal panels", p.Title))
 		}
+		if p.Type == "countries" {
+			if !fieldName.MatchString(p.Field) {
+				errs = append(errs, fmt.Errorf("panel %q: field must name the log field with the IP address", p.Title))
+			}
+		} else if p.Field != "" {
+			errs = append(errs, fmt.Errorf("panel %q: field is only for countries panels", p.Title))
+		}
 		if p.Link != "" {
-			if p.Type != "logs" {
-				errs = append(errs, fmt.Errorf("panel %q: link is only for logs panels", p.Title))
+			if p.Type != "logs" && p.Type != "countries" {
+				errs = append(errs, fmt.Errorf("panel %q: link is only for logs and countries panels", p.Title))
 			} else if !strings.HasPrefix(p.Link, "?") && (!strings.HasPrefix(p.Link, "/") || strings.HasPrefix(p.Link, "//")) {
 				errs = append(errs, fmt.Errorf("panel %q: link must start with ? or / (a page of this site)", p.Title))
 			}

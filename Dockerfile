@@ -15,6 +15,16 @@ COPY --from=web /web/dist ./web/dist
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /tremolo ./cmd/tremolo
 
+# This month's country database, or last month's while the new one isn't out.
+# IP Geolocation by DB-IP (https://db-ip.com), CC BY 4.0.
+FROM --platform=$BUILDPLATFORM alpine:3.22 AS geo
+RUN set -e; now=$(date +%s); \
+    for at in "$now" "$((now - 2678400))"; do \
+      wget -qO /country.mmdb.gz "https://download.db-ip.com/free/dbip-country-lite-$(date -d "@$at" +%Y-%m).mmdb.gz" && break; \
+    done; \
+    gunzip /country.mmdb.gz; test "$(wc -c < /country.mmdb)" -gt 1000000; chmod 444 /country.mmdb
+
 FROM gcr.io/distroless/static:nonroot
+COPY --from=geo /country.mmdb /country.mmdb
 COPY --from=build /tremolo /tremolo
 ENTRYPOINT ["/tremolo"]

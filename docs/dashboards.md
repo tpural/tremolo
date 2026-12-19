@@ -28,15 +28,16 @@ dashboards:
 
 | Panel key | Meaning |
 |---|---|
-| `type` | `timeseries` (default), `stat`, `table`, `logs` or `terminal` |
-| `query` | MetricsQL/PromQL, or LogsQL for `logs` and `terminal` panels. Variables such as `$host` are filled in (see below). |
-| `legend` | Series name template, e.g. `{{pod}}` |
+| `type` | `timeseries` (default), `stat`, `table`, `logs`, `terminal` or `countries` |
+| `query` | MetricsQL/PromQL, or LogsQL for `logs`, `terminal` and `countries` panels. Variables such as `$host` are filled in (see below). |
+| `legend` | Series name template, e.g. `{{pod}}`. For `countries` panels, what a line is, e.g. `connections` |
 | `unit` | `short`, `percent`, `percentunit`, `bytes`, `bytes/s`, `seconds`, `ms`, `celsius` |
 | `width` | Columns out of 12 (default 6) |
 | `stack` | Stack timeseries areas |
 | `warn` / `bad` | Thresholds that color `stat` and `table` values |
 | `terminal` | For `terminal` panels: the log fields to draw (below) |
-| `link` | For `logs` panels: an "open" link on each line, built from its fields, e.g. `?session={session}`. It must start with `?` or `/` |
+| `field` | For `countries` panels: the log field holding an IP address |
+| `link` | For `logs` and `countries` panels: an "open" link on each line, built from its fields, e.g. `?session={session}`. It must start with `?` or `/` |
 
 A dashboard with the same `id` as a built-in replaces it.
 
@@ -49,6 +50,27 @@ instead of running. Host pages fill `$host` themselves.
 
 A logs panel with `link: "?session={session}"` puts an "open" link on each line that sets the
 variable from that line, so a list of sessions on the same page opens each one in the panels below.
+Links keep the page's time range.
+
+## Countries panels
+
+A `countries` panel maps where IP addresses are registered: each country is shaded by how many
+different addresses its lines came from, beside a list of every country that opens to show its
+addresses and how many lines each has. It counts the 2,000 busiest addresses in the time range.
+
+```yaml
+      - title: Where visitors connect from
+        type: countries
+        query: 'service.name:=shell type:=session_start'
+        field: src_ip
+        link: "?ip={src_ip}"   # optional
+        width: 12
+```
+
+An address's country is where it's registered, not proof of where a person is: VPNs, Tor and rented
+servers show up as the country they're in. Lookups use a database in tremolo's image
+([DB-IP](https://db-ip.com) lite, CC BY 4.0), so no address is sent anywhere. It's as new as the
+release; `--country-db` points to another one in MaxMind's format.
 
 ## Terminal panels
 

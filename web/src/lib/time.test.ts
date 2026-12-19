@@ -24,5 +24,7 @@ describe("ranges in links", () => {
     expect(withRange("/", "7d")).toBe("/?range=7d");
     expect(withRange("/runbooks", "7d")).toBe("/runbooks");
     expect(withRange("/logs?q=x", "1h")).toBe("/logs?q=x");
+    expect(withRange("?ip=1.2.3.4", "30d")).toBe("?ip=1.2.3.4&range=30d");
+    expect(withRange("?ip=1.2.3.4&range=7d", "30d")).toBe("?ip=1.2.3.4&range=7d");
   });
 });

@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useContext } from "react";
-import { api, type Panel as PanelSpec } from "../lib/api";
+import { lazy, Suspense, useContext } from "react";
+import { useSearchParams } from "react-router";
+import { api, type LogEntry, type Panel as PanelSpec } from "../lib/api";
 import { emptyVars, fillLink, formatValue, legend, substitute } from "../lib/format";
-import { step } from "../lib/time";
+import { step, withRange } from "../lib/time";
 import { ThemeContext } from "./theme";
 import { Narrower } from "./ui";
 import { LogList } from "./LogList";
@@ -14,6 +15,9 @@ interface Props {
   vars: Record<string, string>;
   rangeSeconds: number;
 }
+
+// The map's shapes load only where there's a map.
+const CountriesPanel = lazy(() => import("./CountriesPanel"));
 
 const REFRESH = 30_000;
 const TERMINAL_LINES = 500;
@@ -37,6 +41,11 @@ export function Panel({ panel, vars, rangeSeconds }: Props) {
           {panel.type === "stat" && <StatPanel panel={panel} query={query} />}
           {panel.type === "table" && <TablePanel panel={panel} query={query} />}
           {panel.type === "logs" && <LogsPanel query={query} rangeSeconds={rangeSeconds} link={panel.link} />}
+          {panel.type === "countries" && (
+            <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-panel-2" />}>
+              <CountriesPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />
+            </Suspense>
+          )}
           {panel.type === "terminal" && <TerminalPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
         </>
       )}
@@ -44,7 +53,7 @@ export function Panel({ panel, vars, rangeSeconds }: Props) {
   );
 }
 
-function Problem({ error }: { error: unknown }) {
+export function Problem({ error }: { error: unknown }) {
   return (
     <p className="py-6 text-center text-xs text-bad">
       {error instanceof Error ? error.message : String(error)} <Narrower error={error} />
@@ -52,7 +61,7 @@ function Problem({ error }: { error: unknown }) {
   );
 }
 
-function Empty() {
+export function Empty() {
   return <p className="py-10 text-center text-xs text-muted">No data</p>;
 }
 
@@ -149,6 +158,7 @@ function TablePanel({ panel, query }: { panel: PanelSpec; query: string }) {
 }
 
 function LogsPanel({ query, rangeSeconds, link }: { query: string; rangeSeconds: number; link?: string }) {
+  const [params] = useSearchParams();
   const q = useQuery({
     queryKey: ["logs", query, rangeSeconds],
     queryFn: ({ signal }) => {
@@ -161,7 +171,11 @@ function LogsPanel({ query, rangeSeconds, link }: { query: string; rangeSeconds:
   if (q.error) return <Problem error={q.error} />;
   if (!q.data) return <div className="h-40 animate-pulse rounded-lg bg-panel-2" />;
   if (!q.data.length) return <Empty />;
-  return <LogList entries={q.data} maxHeight="20rem" actions={link ? { link: (e) => fillLink(link, e) } : {}} />;
+  const open = (e: LogEntry) => {
+    const to = link && fillLink(link, e);
+    return to ? withRange(to, params.get("range")) : undefined;
+  };
+  return <LogList entries={q.data} maxHeight="20rem" actions={link ? { link: open } : {}} />;
 }
 
 function TerminalPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {
