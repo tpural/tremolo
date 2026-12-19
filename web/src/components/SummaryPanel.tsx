@@ -35,16 +35,18 @@ export function SummaryPanel({ dashboard, title, vars, rangeSeconds }: { dashboa
   return (
     <div className="space-y-2 text-sm">
       {headline && <p className="text-base font-semibold text-fg">{headline}</p>}
-      <p className="max-w-prose leading-relaxed">{summary}</p>
-      {points.length > 0 && (
-        <ul className="max-w-prose list-disc space-y-1 pl-5 marker:text-muted">
-          {points.map((p, i) => (
-            <li key={i} className="break-words">
-              {p}
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="grid grid-cols-1 gap-x-8 gap-y-3 lg:grid-cols-2">
+        <p className="min-w-0 max-w-prose [overflow-wrap:anywhere] leading-relaxed">{summary}</p>
+        {points.length > 0 && (
+          <ul aria-label="Worth knowing" className="min-w-0 max-w-prose list-disc space-y-1 pl-5 marker:text-muted">
+            {points.map((p, i) => (
+              <li key={i} className="[overflow-wrap:anywhere]">
+                {p}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
         <Sparkles className="size-3.5" aria-hidden />
         Written by AI {ago(r.at)} ago from {r.partial ? `the newest ${r.lines}` : r.lines} log {r.lines === 1 ? "line" : "lines"}. It can be wrong.
