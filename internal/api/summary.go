@@ -20,8 +20,8 @@ func summaryRoutes(mux *http.ServeMux, opts Options) {
 			return
 		}
 		d, ok := opts.Dashboards.Get(r.PathValue("id"))
-		n, err := strconv.Atoi(r.PathValue("panel"))
-		if !ok || err != nil || n < 0 || n >= len(d.Panels) || d.Panels[n].Type != "summary" {
+		p, found := d.Summary(r.PathValue("panel"))
+		if !ok || !found {
 			apiError(w, http.StatusNotFound, "no such summary")
 			return
 		}
@@ -32,7 +32,7 @@ func summaryRoutes(mux *http.ServeMux, opts Options) {
 			apiError(w, http.StatusBadRequest, "range must be a number of seconds within the query limit")
 			return
 		}
-		vars := map[string]string{}
+		vars := map[string]string{"__range": q.Get("range") + "s"}
 		for _, v := range d.Variables {
 			vars[v] = q.Get("var-" + v)
 			if len(vars[v]) > 200 {
@@ -40,7 +40,7 @@ func summaryRoutes(mux *http.ServeMux, opts Options) {
 				return
 			}
 		}
-		query, missing := dashboard.Substitute(d.Panels[n].Query, vars)
+		query, missing := dashboard.Substitute(p.Query, vars)
 		if len(missing) > 0 {
 			apiError(w, http.StatusBadRequest, "pick a "+missing[0]+" first")
 			return
@@ -48,7 +48,7 @@ func summaryRoutes(mux *http.ServeMux, opts Options) {
 		now := time.Now()
 		out, err := opts.Summaries.Get(r.Context(), summary.Ask{
 			// By the filled-in query, so variables it doesn't use share one note.
-			Key: d.ID + "/" + strconv.Itoa(n) + "/" + strconv.FormatInt(secs, 10) + "/" + query, Query: query, Prompt: d.Panels[n].Prompt,
+			Key: d.ID + "/" + p.Title + "/" + strconv.FormatInt(secs, 10) + "/" + query, Query: query, Prompt: p.Prompt,
 			Start: now.Add(-span), End: now, Write: mayStart(r, opts),
 		})
 		if err != nil {

@@ -5,10 +5,10 @@ import { ago } from "../lib/format";
 import { Problem } from "./Panel";
 
 /** An AI model's note on the panel's log lines, always labelled as one. */
-export function SummaryPanel({ dashboard, index, vars, rangeSeconds }: { dashboard: string; index: number; vars: Record<string, string>; rangeSeconds: number }) {
+export function SummaryPanel({ dashboard, title, vars, rangeSeconds }: { dashboard: string; title: string; vars: Record<string, string>; rangeSeconds: number }) {
   const q = useQuery({
-    queryKey: ["summary", dashboard, index, vars, rangeSeconds],
-    queryFn: ({ signal }) => api.summary(dashboard, index, rangeSeconds, vars, signal),
+    queryKey: ["summary", dashboard, title, vars, rangeSeconds],
+    queryFn: ({ signal }) => api.summary(dashboard, title, rangeSeconds, vars, signal),
     refetchInterval: (query) => (query.state.data?.status === "writing" || query.state.data?.updating ? 4_000 : 60_000),
   });
   if (q.error) return <Problem error={q.error} />;

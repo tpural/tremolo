@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { LogEntry, TerminalFields } from "../lib/api";
+import { duration, pause } from "../lib/format";
 
 // Outputs longer than this many lines start folded.
 const FOLD = 12;
@@ -13,6 +14,46 @@ function sortKey(t: string | undefined) {
 function clock(iso: string | undefined) {
   const d = new Date(iso ?? "");
   return isNaN(d.getTime()) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+}
+
+/** groups splits sorted lines by a field, in the order each value first appears. */
+export function groups(lines: LogEntry[], field: string | undefined): LogEntry[][] {
+  if (!field) return [lines];
+  const out = new Map<string, LogEntry[]>();
+  for (const e of lines) {
+    const k = e[field] ?? "";
+    const g = out.get(k);
+    if (g) g.push(e);
+    else out.set(k, [e]);
+  }
+  return [...out.values()];
+}
+
+/**
+ * pauses is how many ms passed between one command finishing and the next one
+ * starting, by line. A line's time is when its command finished. Undefined for
+ * the first command, other lines, and commands that ran at the same time.
+ */
+export function pauses(lines: LogEntry[], fields: TerminalFields): (number | undefined)[] {
+  let last: number | undefined;
+  return lines.map((e) => {
+    if (!fields.duration || e[fields.command] === undefined) return undefined;
+    const end = Date.parse(e._time ?? "");
+    const gap = last === undefined ? undefined : end - Number(e[fields.duration] ?? 0) - last;
+    if (!Number.isNaN(end)) last = end;
+    return gap === undefined || Number.isNaN(gap) || gap < 0 ? undefined : gap;
+  });
+}
+
+/** between is how long after one group's last line the next group starts, in words. */
+function between(before: LogEntry[], after: LogEntry[]) {
+  const ms = Date.parse(after[0]._time ?? "") - Date.parse(before[before.length - 1]._time ?? "");
+  return Number.isNaN(ms) || ms < 0 ? "" : `${ms < 1000 ? "under 1s" : duration(Math.round(ms / 1000)).replace(".0s", "s")} after the one before`;
+}
+
+function day(iso: string | undefined) {
+  const d = new Date(iso ?? "");
+  return isNaN(d.getTime()) ? "" : d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
 }
 
 function Output({ text }: { text: string }) {
@@ -63,6 +104,28 @@ export function TerminalView({
       {limit !== undefined && entries.length >= limit && (
         <div className="mb-1 text-warn-ink"># only {limit} lines are shown; narrow the time range or the query to see the rest</div>
       )}
+      {groups(lines, fields.group).map((g, n, all) => (
+        <div key={n} className={fields.group && n > 0 ? "mt-4 border-t border-line pt-3" : undefined}>
+          {fields.group && (
+            <p className="mb-1.5 flex flex-wrap gap-x-3 font-sans text-xs">
+              <span className="font-semibold text-fg first-letter:uppercase">
+                {fields.group} {n + 1} of {all.length}
+              </span>
+              <span className="text-muted">{day(g[0]._time)}</span>
+              {fields.duration && n > 0 && <span className="text-muted">{between(all[n - 1], g)}</span>}
+            </p>
+          )}
+          <Lines lines={g} fields={fields} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Lines({ lines, fields }: { lines: LogEntry[]; fields: TerminalFields }) {
+  const gaps = pauses(lines, fields);
+  return (
+    <>
       {lines.map((e, i) => {
         const time = (
           <time dateTime={e._time} className="ml-auto shrink-0 text-[11px] text-muted tabular-nums">
@@ -72,7 +135,7 @@ export function TerminalView({
         const command = e[fields.command];
         if (command === undefined) {
           return (
-            <div key={i} className="flex gap-3 text-muted">
+            <div key={i} className={`flex gap-3 ${/^(warn|error|fatal)/i.test(e.severity_text ?? "") ? "font-semibold text-warn-ink" : "text-muted"}`}>
               <span className="min-w-0 flex-1 whitespace-pre-wrap break-words"># {e._msg}</span>
               {time}
             </div>
@@ -88,6 +151,11 @@ export function TerminalView({
               </span>
               <span className="ml-auto flex min-w-0 max-w-full items-baseline gap-2 text-[11px]">
                 {note && <span className="min-w-0 break-words text-accent">{note}</span>}
+                {gaps[i] !== undefined && (
+                  <span className="shrink-0 text-muted tabular-nums" title="Time since the command before it finished">
+                    {pause(gaps[i])}
+                  </span>
+                )}
                 {time}
               </span>
             </div>
@@ -95,6 +163,6 @@ export function TerminalView({
           </div>
         );
       })}
-    </div>
+    </>
   );
 }

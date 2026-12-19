@@ -57,6 +57,19 @@ export function ago(iso?: string, now = Date.now()): string {
   return duration(Math.max(0, (now - t) / 1000));
 }
 
+/** pause writes the time between two commands, e.g. "+0.5s", "+5s" or "+1m 22s". */
+export function pause(ms: number): string {
+  const s = Math.max(0, ms) / 1000;
+  return `+${s < 1 ? `${s.toFixed(1)}s` : duration(s < 10 ? Math.round(s * 10) / 10 : Math.round(s)).replace(".0s", "s")}`;
+}
+
+/** agoWords is ago for a sentence: "just now" or "3h 5m ago". */
+export function agoWords(iso?: string, now = Date.now()): string {
+  const t = Date.parse(iso ?? "");
+  if (Number.isNaN(t)) return "";
+  return now - t < 60_000 ? "just now" : `${ago(iso, now)} ago`;
+}
+
 /** until describes how long until an ISO time. */
 export function until(iso?: string, now = Date.now()): string {
   if (!iso) return "";
@@ -103,6 +116,16 @@ export function fillLink(template: string, entry: Record<string, string>): strin
   });
   if (missing || !(href.startsWith("?") || (href.startsWith("/") && !href.startsWith("//")))) return undefined;
   return href;
+}
+
+/** builtins are the variables every dashboard query has: $__range is the page's time range, e.g. "3600s". */
+export function builtins(rangeSeconds: number): Record<string, string> {
+  return { __range: `${rangeSeconds}s` };
+}
+
+/** outOfBounds reports whether a status check's number is a problem. */
+export function outOfBounds(v: number, check: { below?: number; above?: number }): boolean {
+  return (check.below != null && v < check.below) || (check.above != null && v > check.above);
 }
 
 /** emptyVars lists the variables a query uses that have no value. */

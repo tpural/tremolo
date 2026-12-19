@@ -28,8 +28,13 @@ dashboards:
 
 | Panel key | Meaning |
 |---|---|
-| `type` | `timeseries` (default), `stat`, `table`, `logs`, `terminal`, `countries` or `summary` |
-| `query` | MetricsQL/PromQL, or LogsQL for `logs`, `terminal`, `countries` and `summary` panels. Variables such as `$host` are filled in (see below). |
+| `type` | `timeseries` (default), `stat`, `table`, `logs`, `terminal`, `countries`, `summary` or `status` |
+| `help` | A line of text under the title |
+| `empty` | What to say instead of "No data" |
+| `query` | MetricsQL/PromQL, or LogsQL for `logs`, `terminal`, `countries` and `summary` panels and with `source: logs`. Variables such as `$host` are filled in (see below). |
+| `source` | For `timeseries`, `stat` and `table` panels: `metrics` (default) or `logs` (below) |
+| `columns` | With `source: logs`: the fields a `stat` or `table` shows (below) |
+| `checks` | For `status` panels: what to check, instead of `query` (below) |
 | `legend` | Series name template, e.g. `{{pod}}`. For `countries` panels, what a line is, e.g. `connections` |
 | `unit` | `short`, `percent`, `percentunit`, `bytes`, `bytes/s`, `seconds`, `ms`, `celsius` |
 | `width` | Columns out of 12 (default 6) |
@@ -42,12 +47,109 @@ dashboards:
 
 A dashboard with the same `id` as a built-in replaces it.
 
+`range: 7d` at the top of a dashboard is the time range it opens with (default `1h`); a range in the
+page's address wins.
+
+## Sections
+
+`sections` group panels under a heading, after the dashboard's own `panels`. A `collapsed` section
+starts closed and loads nothing until it's opened. Its `id` lets a status check link to it, which
+opens it.
+
+```yaml
+sections:
+  - title: Health
+    id: health          # optional
+    help: How the collector is coping.
+    collapsed: true
+    panels: [...]
+```
+
+## A page about one thing
+
+With `detail`, a dashboard is two pages: an overview, and a page about one thing (a session, an
+address) that replaces it while a variable has a value. The value is the page's title, with a link
+back. Link to it from any panel with `link: "?session={session}"`; the overview also gets a box to
+open one by typing it.
+
+```yaml
+variables: [session]
+panels: [...]           # the overview
+detail:
+  variable: session
+  label: Find a session # the box on the overview
+  back: All sessions    # the link back
+  panels: [...]         # and sections, as above, using $session
+```
+
+## Numbers, tables and bars from logs
+
+`source: logs` makes a panel's `query` LogsQL over the page's time range:
+
+- `timeseries` counts matching lines as bars. The query must be a filter, without pipes.
+- `stat` shows `columns` of the first row side by side, usually from a `stats` pipe.
+- `table` shows a row per result, in the query's order, at most 200. On phones rows stack.
+
+```yaml
+      - title: Who signed in
+        type: table
+        source: logs
+        empty: Nobody signed in during this time.
+        query: 'service.name:=shell type:=login | stats by (src_ip) count() logins, max(_time) last | sort by (last desc)'
+        columns:
+          - {field: src_ip, title: Address, link: "?ip={src_ip}"}
+          - {field: src_ip, title: Country, format: country}
+          - {field: last, title: Last seen, format: time}
+          - {field: logins, title: Logins, format: short, warn: 10, bad: 50}
+```
+
+| Column key | Meaning |
+|---|---|
+| `field`, `title` | The row's field, and its heading |
+| `format` | `text` (default), `time`, `country` (of an IP address), `badge`, or any `unit` |
+| `link` | Makes the value a link, as a panel's `link` |
+| `copy` | On a table, adds buttons that copy a value or the whole column |
+| `highlight` | The values a `badge` makes stand out |
+| `warn` / `bad` | Thresholds that color the value |
+
+Values are always shown as text.
+
+## Status panels
+
+A `status` panel answers "is anything wrong?": one quiet line when every check is fine, and a
+colored box for each that isn't.
+
+```yaml
+      - type: status
+        width: 12
+        checks:
+          - title: The collector is silent   # the problem
+            ok: collector reporting          # said when there's none
+            query: 'max(up{job="collector"}) or vector(0)'
+            below: 1
+            problem: No data for 5 minutes. Check the collector.
+          - title: Jobs failed
+            source: logs
+            query: 'service.name:=jobs status:=failed'
+            above: 0
+            level: warn                      # or bad, the default
+            problem: "{value} jobs failed."
+            link: "#health"                  # a section's id, or a page
+```
+
+A check is a problem when its number is under `below` or over `above`. From metrics the number is
+the query's first value (0 without one). From logs it's how many lines match in the page's time
+range, up to 500, and the newest line is shown; add `_time:10m` to the query to look at less.
+
 ## Variables
 
 A dashboard can list `variables`. Each is taken from the page's address: with `variables: [session]`,
 `/d/my-dashboard?session=ab12` fills `$session` in every query with `ab12` (quoted safely). The page
 shows a box per variable to set it, and a panel whose query uses an empty variable asks for one
 instead of running. Host pages fill `$host` themselves.
+
+`$__range` is always there: the page's time range, e.g. `604800s`, as in
+`sum(increase(errors_total[$__range]))`.
 
 A logs panel with `link: "?session={session}"` puts an "open" link on each line that sets the
 variable from that line, so a list of sessions on the same page opens each one in the panels below.
@@ -87,6 +189,7 @@ llama-swap) and `--llm-model` are set (`summaries.url` and `summaries.model` in 
         width: 12
 ```
 
+- Each summary on a dashboard needs its own title.
 - The model reads the newest 400 lines of the page's time range, or fewer if they're long. Use
   `fields` to leave out what it doesn't need.
 - A note is kept until its lines change, and is rewritten at most every 10 minutes while someone has
@@ -100,7 +203,7 @@ llama-swap) and `--llm-model` are set (`summaries.url` and `summaries.model` in 
 
 A `terminal` panel draws log lines as a terminal session, oldest first. Each line that has a command
 field shows as a prompt and the command, with its output underneath and an optional note beside it.
-Every other line shows dimmed as a `#` comment, so events between commands stay in place. Text is
+Every other line shows dimmed as a `#` comment (or in the warning color, if its severity is warn or worse), so events between commands stay in place. Text is
 always shown as text. Times are local, as in the logs list. Outputs longer than 14 lines start
 folded to their first 12, with a button to show the rest. A panel reads at most 500 lines of its
 time range; when it hits that, a first line says so: narrow the range or the query. Pin the query to
@@ -116,4 +219,7 @@ one session with a variable, as below (an empty `$session` becomes `""`).
           command: line
           output: output
           note: answer      # optional; no note by default
+          group: session    # optional: lines with the same value go together, as "Session 1 of 3"
+          duration: ms      # optional: the field with how many ms a command ran. Shows the pause
+                            # before each command ("+5s") and the time between groups
 ```

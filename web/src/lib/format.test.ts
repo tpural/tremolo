@@ -136,3 +136,29 @@ describe("emptyVars", () => {
     expect(emptyVars("x:$sessionid", { session: "" })).toEqual([]);
   });
 });
+
+describe("dashboard checks and built-in variables", () => {
+  it("compares a check's number with its limits", async () => {
+    const { outOfBounds } = await import("./format");
+    expect(outOfBounds(0, { below: 1 })).toBe(true);
+    expect(outOfBounds(1, { below: 1 })).toBe(false);
+    expect(outOfBounds(0, { above: 0 })).toBe(false);
+    expect(outOfBounds(1, { above: 0 })).toBe(true);
+  });
+  it("fills in the page's range", async () => {
+    const { builtins, substitute } = await import("./format");
+    expect(substitute("increase(x[$__range])", builtins(3600))).toBe("increase(x[3600s])");
+  });
+  it("says how long ago in words", async () => {
+    const { agoWords } = await import("./format");
+    const now = Date.parse("2026-01-01T12:00:00Z");
+    expect(agoWords("2026-01-01T11:59:30Z", now)).toBe("just now");
+    expect(agoWords("2026-01-01T09:00:00Z", now)).toBe("3h ago");
+    expect(agoWords("nonsense", now)).toBe("");
+  });
+});
+
+it("writes pauses", async () => {
+  const { pause } = await import("./format");
+  expect([0, 547, 5000, 5300, 69_600, 82_000].map(pause)).toEqual(["+0.0s", "+0.5s", "+5s", "+5.3s", "+1m 10s", "+1m 22s"]);
+});

@@ -35,8 +35,10 @@ title: A
 variables: [ip]
 panels:
   - {title: all, type: summary, query: x, prompt: p}
-  - {title: one, type: summary, query: 'ip:="$ip"', prompt: p}
   - {title: logs, type: logs, query: x}
+detail:
+  variable: ip
+  panels: [{title: one, type: summary, query: 'ip:="$ip"', prompt: p}]
 `), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +57,7 @@ panels:
 		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/dashboards/a/summary/"+path, nil))
 		return w.Code, w.Body.String()
 	}
-	for path, want := range map[string]int{"2?range=60": 404, "9?range=60": 404, "-1?range=60": 404, "0": 400, "0?range=-5": 400, "1?range=60": 400} {
+	for path, want := range map[string]int{"logs?range=60": 404, "none?range=60": 404, "all": 400, "all?range=-5": 400, "one?range=60": 400} {
 		if code, body := get(path); code != want {
 			t.Errorf("%s: %d %s, want %d", path, code, body, want)
 		}
@@ -70,13 +72,13 @@ panels:
 		}
 		t.Fatalf("%s never ready", path)
 	}
-	ready("0?range=60&var-ip=1")
-	ready("0?range=60&var-ip=2") // doesn't use ip: the same note
+	ready("all?range=60&var-ip=1")
+	ready("all?range=60&var-ip=2") // doesn't use ip: the same note
 	if n := asked.Load(); n != 1 {
 		t.Errorf("asked %d times for one note", n)
 	}
-	ready("1?range=60&var-ip=1")
-	ready("1?range=60&var-ip=2")
+	ready("one?range=60&var-ip=1")
+	ready("one?range=60&var-ip=2")
 	if n := asked.Load(); n != 3 {
 		t.Errorf("asked %d times in all, want 3", n)
 	}

@@ -103,7 +103,7 @@ export function FrontendAppPage() {
       {summary && <Vitals app={summary} />}
       {summary?.ignorePages?.length ? <p className="text-xs text-muted">Leaving out {summary.ignorePages.join(", ")}.</p> : null}
       {dash.data ? (
-        <PanelGrid panels={dash.data.panels} vars={{}} rangeSeconds={range.seconds} />
+        <PanelGrid dashboard={dash.data.id} panels={dash.data.panels} vars={{}} rangeSeconds={range.seconds} />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {[0, 1, 2, 3].map((i) => (
