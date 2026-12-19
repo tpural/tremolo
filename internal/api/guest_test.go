@@ -222,7 +222,7 @@ func TestGuestRoutes(t *testing.T) {
 		mux.HandleFunc(p, ok)
 	}
 	g := guard(mux, mux, nil)
-	path := strings.NewReplacer("{name}", "x", "{id}", "x", "{app}", "x", "{event}", "x", "{entry}", "x", "{version}", "x", "{token}", "x")
+	path := strings.NewReplacer("{name}", "x", "{id}", "x", "{app}", "x", "{event}", "x", "{entry}", "x", "{version}", "x", "{token}", "x", "{panel}", "x")
 	for p := range patterns {
 		method, route, _ := strings.Cut(p, " ")
 		req := httptest.NewRequest(method, path.Replace(route), nil)

@@ -408,9 +408,20 @@ export interface TerminalFields {
   note?: string;
 }
 
+/** An AI model's note on a summary panel's log lines. */
+export interface SummaryResult {
+  status: "ready" | "writing" | "empty" | "none" | "failed";
+  note?: { headline: string; summary: string; points: string[] };
+  at?: string;
+  lines?: number;
+  partial?: boolean;
+  updating?: boolean;
+  error?: string;
+}
+
 export interface Panel {
   title: string;
-  type: "timeseries" | "stat" | "table" | "logs" | "terminal" | "countries";
+  type: "timeseries" | "stat" | "table" | "logs" | "terminal" | "countries" | "summary";
   /** Countries panels: the log field holding an IP address. */
   field?: string;
   terminal?: TerminalFields;
@@ -722,6 +733,13 @@ export const api = {
     return parseLogLines(text);
   },
 
+  /** summary is the AI note for a dashboard's summary panel, started if there's none. */
+  summary: (id: string, panel: number, rangeSeconds: number, vars: Record<string, string>, signal?: AbortSignal) =>
+    get<SummaryResult>(
+      `/api/dashboards/${encodeURIComponent(id)}/summary/${panel}`,
+      { range: String(rangeSeconds), ...Object.fromEntries(Object.entries(vars).map(([k, v]) => [`var-${k}`, v])) },
+      signal,
+    ),
   /** countries finds which country each address is in, by its two-letter code. Unknown ones are left out. */
   countries: (ips: string[], signal?: AbortSignal) =>
     request<{ countries: Record<string, string> }>("POST", "/api/geo", { ips }, signal).then((r) => r.countries),

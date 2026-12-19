@@ -36,9 +36,9 @@ type Dashboard struct {
 // Panel is one chart, number, table or log view.
 type Panel struct {
 	Title string `json:"title"`
-	// Type is timeseries, stat, table, logs, terminal or countries.
+	// Type is timeseries, stat, table, logs, terminal, countries or summary.
 	Type string `json:"type"`
-	// Query is MetricsQL (PromQL) for metric panels and LogsQL for logs, terminal and countries panels.
+	// Query is MetricsQL (PromQL) for metric panels and LogsQL for logs, terminal, countries and summary panels.
 	Query string `json:"query"`
 	// Legend names each series, e.g. "{{pod}}".
 	Legend string `json:"legend,omitempty"`
@@ -53,6 +53,9 @@ type Panel struct {
 	Bad  *float64 `json:"bad,omitempty"`
 	// Terminal names the log fields a terminal panel draws.
 	Terminal *TerminalFields `json:"terminal,omitempty"`
+	// Prompt, on a summary panel, says what the reader wants to know from the
+	// lines. It's only sent to the AI model.
+	Prompt string `json:"prompt,omitempty"`
 	// Field, on a countries panel, is the log field holding an IP address.
 	Field string `json:"field,omitempty"`
 	// Link, on a logs panel, gives each line an "open" link built from its
@@ -72,7 +75,7 @@ type TerminalFields struct {
 	Note    string `json:"note,omitempty"`
 }
 
-var panelTypes = []string{"timeseries", "stat", "table", "logs", "terminal", "countries"}
+var panelTypes = []string{"timeseries", "stat", "table", "logs", "terminal", "countries", "summary"}
 
 var fieldName = regexp.MustCompile(`^[A-Za-z_][\w.]*$`)
 
@@ -178,6 +181,9 @@ func Parse(b []byte) (Dashboard, error) {
 		} else if p.Terminal != nil {
 			errs = append(errs, fmt.Errorf("panel %q: terminal is only for terminal panels", p.Title))
 		}
+		if (p.Type == "summary") != (strings.TrimSpace(p.Prompt) != "") {
+			errs = append(errs, fmt.Errorf("panel %q: summary panels need a prompt, and only they take one", p.Title))
+		}
 		if p.Type == "countries" {
 			if !fieldName.MatchString(p.Field) {
 				errs = append(errs, fmt.Errorf("panel %q: field must name the log field with the IP address", p.Title))
@@ -206,4 +212,24 @@ func (s *Store) List() []Dashboard { return s.list }
 func (s *Store) Get(id string) (Dashboard, bool) {
 	d, ok := s.byID[id]
 	return d, ok
+}
+
+var varRef = regexp.MustCompile(`\$(\w+)`)
+
+// Substitute fills $name variables into a query the way the page does: their
+// values are safe inside a quoted string. It also lists the ones the query
+// uses that are empty.
+func Substitute(query string, vars map[string]string) (string, []string) {
+	var missing []string
+	out := varRef.ReplaceAllStringFunc(query, func(m string) string {
+		v, ok := vars[m[1:]]
+		if !ok {
+			return m
+		}
+		if v == "" {
+			missing = append(missing, m[1:])
+		}
+		return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(v)
+	})
+	return out, missing
 }

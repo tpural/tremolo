@@ -58,6 +58,8 @@ func TestParseErrors(t *testing.T) {
 		"only for logs":     "id: a\ntitle: A\npanels: [{title: x, query: up, link: '?a={b}'}]",
 		"field must name":   "id: a\ntitle: A\npanels: [{title: x, type: countries, query: '*', field: 'a) | x'}]",
 		"only for countr":   "id: a\ntitle: A\npanels: [{title: x, query: up, field: ip}]",
+		"need a prompt":     "id: a\ntitle: A\npanels: [{title: x, type: summary, query: '*'}]",
+		"only they take":    "id: a\ntitle: A\npanels: [{title: x, query: up, prompt: y}]",
 		"must start with":   "id: a\ntitle: A\npanels: [{title: x, type: logs, query: '*', link: 'javascript:alert(1)'}]",
 		"site)":             "id: a\ntitle: A\npanels: [{title: x, type: logs, query: '*', link: '//evil.example/{b}'}]",
 	}
@@ -78,5 +80,12 @@ func TestTerminalFieldDefaults(t *testing.T) {
 	}
 	if got, want := *d.Panels[1].Terminal, (TerminalFields{Prompt: "prompt", Command: "cmd", Output: "output", Note: "how"}); got != want {
 		t.Errorf("set = %+v, want %+v", got, want)
+	}
+}
+
+func TestSubstitute(t *testing.T) {
+	got, missing := Substitute(`ip:="$ip" host:="$host" cost:$5`, map[string]string{"ip": `a" or b\`, "host": ""})
+	if want := `ip:="a\" or b\\" host:="" cost:$5`; got != want || len(missing) != 1 || missing[0] != "host" {
+		t.Errorf("got %s, missing %v", got, missing)
 	}
 }

@@ -42,7 +42,7 @@ export function DashboardPage() {
           }
         />
       )}
-      <PanelGrid panels={dash.data.panels} vars={vars} rangeSeconds={range.seconds} />
+      <PanelGrid dashboard={dash.data.id} panels={dash.data.panels} vars={vars} rangeSeconds={range.seconds} />
     </div>
   );
 }

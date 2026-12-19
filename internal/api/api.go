@@ -29,6 +29,7 @@ import (
 	"github.com/tpural/tremolo/internal/runbooks"
 	"github.com/tpural/tremolo/internal/state"
 	"github.com/tpural/tremolo/internal/storage"
+	"github.com/tpural/tremolo/internal/summary"
 	"github.com/tpural/tremolo/internal/users"
 )
 
@@ -74,6 +75,8 @@ type Options struct {
 	Agents *agents.Service
 	// Coverage finds gaps in what tremolo observes, for agents; nil turns it off.
 	Coverage *coverage.Source
+	// Summaries writes summary panels' notes; nil turns them off.
+	Summaries *summary.Service
 	// Countries finds addresses' countries; nil turns country panels off.
 	Countries Countries
 	// Limits apply to every query; AssistantLimits to assistant tokens'.
@@ -161,6 +164,7 @@ func New(opts Options) http.Handler {
 		})
 	}
 	geoRoutes(mux, opts)
+	summaryRoutes(mux, opts)
 	if opts.Frontend != nil {
 		frontendRoutes(mux, opts)
 	}

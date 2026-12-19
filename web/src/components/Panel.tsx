@@ -7,10 +7,14 @@ import { step, withRange } from "../lib/time";
 import { ThemeContext } from "./theme";
 import { Narrower } from "./ui";
 import { LogList } from "./LogList";
+import { SummaryPanel } from "./SummaryPanel";
 import { TerminalView } from "./TerminalView";
 import { TimeChart } from "./TimeChart";
 
 interface Props {
+  /** The dashboard's ID and this panel's place in it, for panels the server fills in. */
+  dashboard?: string;
+  index?: number;
   panel: PanelSpec;
   vars: Record<string, string>;
   rangeSeconds: number;
@@ -22,7 +26,7 @@ const CountriesPanel = lazy(() => import("./CountriesPanel"));
 const REFRESH = 30_000;
 const TERMINAL_LINES = 500;
 
-export function Panel({ panel, vars, rangeSeconds }: Props) {
+export function Panel({ dashboard = "", index = 0, panel, vars, rangeSeconds }: Props) {
   const query = substitute(panel.query, vars);
   const missing = emptyVars(panel.query, vars);
   return (
@@ -41,6 +45,7 @@ export function Panel({ panel, vars, rangeSeconds }: Props) {
           {panel.type === "stat" && <StatPanel panel={panel} query={query} />}
           {panel.type === "table" && <TablePanel panel={panel} query={query} />}
           {panel.type === "logs" && <LogsPanel query={query} rangeSeconds={rangeSeconds} link={panel.link} />}
+          {panel.type === "summary" && <SummaryPanel dashboard={dashboard} index={index} vars={vars} rangeSeconds={rangeSeconds} />}
           {panel.type === "countries" && (
             <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-panel-2" />}>
               <CountriesPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />

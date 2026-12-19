@@ -91,6 +91,12 @@ auth:
 # How long resolved alerts and the audit log are kept.
 historyRetention: 8760h
 
+# An AI model of yours that writes summary panels (docs/dashboards.md): an OpenAI-compatible server,
+# e.g. http://llama-swap.llama-swap.svc:8080. Empty turns them off.
+summaries:
+  url: ""
+  model: ""
+
 # Browser apps that send Faro data show under Frontend on their own. Settings by app name: the
 # namespace its server runs in, to add server panels, and pages to leave out of its numbers.
 frontend:

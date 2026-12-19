@@ -170,6 +170,10 @@ spec:
             - --reset-admin
             {{- end }}
             - --history-retention={{ .Values.historyRetention }}
+            {{- with .Values.summaries.url }}
+            - --llm-url={{ . }}
+            - --llm-model={{ required "summaries.model is required with summaries.url" $.Values.summaries.model }}
+            {{- end }}
             {{- with .Values.frontend.apps }}
             - {{ printf "--frontend=%s" (toJson .) | quote }}
             {{- end }}

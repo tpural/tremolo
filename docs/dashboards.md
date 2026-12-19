@@ -28,8 +28,8 @@ dashboards:
 
 | Panel key | Meaning |
 |---|---|
-| `type` | `timeseries` (default), `stat`, `table`, `logs`, `terminal` or `countries` |
-| `query` | MetricsQL/PromQL, or LogsQL for `logs`, `terminal` and `countries` panels. Variables such as `$host` are filled in (see below). |
+| `type` | `timeseries` (default), `stat`, `table`, `logs`, `terminal`, `countries` or `summary` |
+| `query` | MetricsQL/PromQL, or LogsQL for `logs`, `terminal`, `countries` and `summary` panels. Variables such as `$host` are filled in (see below). |
 | `legend` | Series name template, e.g. `{{pod}}`. For `countries` panels, what a line is, e.g. `connections` |
 | `unit` | `short`, `percent`, `percentunit`, `bytes`, `bytes/s`, `seconds`, `ms`, `celsius` |
 | `width` | Columns out of 12 (default 6) |
@@ -37,6 +37,7 @@ dashboards:
 | `warn` / `bad` | Thresholds that color `stat` and `table` values |
 | `terminal` | For `terminal` panels: the log fields to draw (below) |
 | `field` | For `countries` panels: the log field holding an IP address |
+| `prompt` | For `summary` panels: what the reader wants to know |
 | `link` | For `logs` and `countries` panels: an "open" link on each line, built from its fields, e.g. `?session={session}`. It must start with `?` or `/` |
 
 A dashboard with the same `id` as a built-in replaces it.
@@ -71,6 +72,29 @@ An address's country is where it's registered, not proof of where a person is: V
 servers show up as the country they're in. Lookups use a database in tremolo's image
 ([DB-IP](https://db-ip.com) lite, CC BY 4.0), so no address is sent anywhere. It's as new as the
 release; `--country-db` points to another one in MaxMind's format.
+
+## Summary panels
+
+A `summary` panel has an AI model of yours write a short note on what its log lines show: a headline,
+a few sentences and some details. It's off until `--llm-url` (an OpenAI-compatible server, such as
+llama-swap) and `--llm-model` are set (`summaries.url` and `summaries.model` in the chart).
+
+```yaml
+      - title: What happened
+        type: summary
+        query: 'service.name:=shell type:=command | fields _time, user, line, output'
+        prompt: Who did what, and anything unusual.
+        width: 12
+```
+
+- The model reads the newest 400 lines of the page's time range, or fewer if they're long. Use
+  `fields` to leave out what it doesn't need.
+- A note is kept until its lines change, and is rewritten at most every 10 minutes while someone has
+  the page open. Notes are in memory: after a restart the next visit writes them again.
+- Opening the page as an editor or admin starts one, which can wake a sleeping GPU. Viewers and
+  guests only see notes already written.
+- The lines can hold text written by attackers. The model has no tools and can only return the
+  note, shown as plain text, but such text can still make a note wrong. Check it against the lines.
 
 ## Terminal panels
 
