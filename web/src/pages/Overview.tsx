@@ -85,7 +85,7 @@ export function Overview() {
           <HostTiles hosts={g.hosts} cpu={cpu.data ?? new Map()} mem={mem.data ?? new Map()} />
         </section>
       ))}
-      {dash.data && <PanelGrid panels={dash.data.panels} vars={{}} rangeSeconds={range.seconds} />}
+      {dash.data && <PanelGrid dashboard={dash.data.id} panels={dash.data.panels} vars={{}} rangeSeconds={range.seconds} />}
     </div>
   );
 }

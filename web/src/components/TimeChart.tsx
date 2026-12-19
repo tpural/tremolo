@@ -20,6 +20,8 @@ interface Props {
   theme: string;
   /** The window asked for, in Unix seconds, so a series with few points isn't stretched across it. */
   window?: [number, number];
+  /** Draw bars that each count this many seconds; times are their middles. */
+  bars?: number;
 }
 
 function cssVar(name: string) {
@@ -38,7 +40,7 @@ function stacked(series: ChartSeries[]): ChartSeries[] {
   }));
 }
 
-export function TimeChart({ times, series, unit, stack, height = 220, theme, window: span }: Props) {
+export function TimeChart({ times, series, unit, stack, height = 220, theme, window: span, bars }: Props) {
   const palette = theme === "light" ? LIGHT_PALETTE : PALETTE;
   const el = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
@@ -59,7 +61,7 @@ export function TimeChart({ times, series, unit, stack, height = 220, theme, win
     const opts: uPlot.Options = {
       width: host.clientWidth,
       height,
-      padding: [8, 8, 0, 0],
+      padding: [8, bars ? 20 : 8, 0, 0],
       cursor: { points: { size: 6 }, drag: { x: false, y: false } },
       legend: { show: false },
       scales: { x: { time: true, range: (_u, min, max) => windowRef.current ?? [min, max] }, y: { range: (_u, min, max) => [Math.min(0, min), max > 0 ? max * 1.1 : 1] } },
@@ -79,9 +81,10 @@ export function TimeChart({ times, series, unit, stack, height = 220, theme, win
           stroke: palette[i % palette.length],
           width: 1.5,
           // Fills only help a few lines; with many they turn to mud.
-          fill: stack ? palette[i % palette.length] + "33" : shown.length <= 3 ? palette[i % palette.length] + "14" : undefined,
+          ...(bars ? { paths: uPlot.paths.bars!({ size: [0.8, 24], radius: [0.2, 0], gap: 1 }) } : {}),
+          fill: bars ? palette[i % palette.length] : stack ? palette[i % palette.length] + "33" : shown.length <= 3 ? palette[i % palette.length] + "14" : undefined,
           // A series with a lone point has no line to draw, so show its points.
-          points: { show: s.values.filter((v) => v != null).length <= 2, size: 6 },
+          points: { show: !bars && s.values.filter((v) => v != null).length <= 2, size: 6 },
         })),
       ],
       hooks: {
@@ -100,7 +103,10 @@ export function TimeChart({ times, series, unit, stack, height = 220, theme, win
               .filter((r) => r.v != null)
               .sort((a, b) => (b.v ?? 0) - (a.v ?? 0))
               .slice(0, 8);
-            const when = new Date(u.data[0][idx] * 1000).toLocaleString();
+            const at = u.data[0][idx] * 1000;
+            const when = bars
+              ? `${new Date(at - bars * 500).toLocaleString()} to ${new Date(at + bars * 500).toLocaleTimeString()}`
+              : new Date(at).toLocaleString();
             t.innerHTML =
               `<div class="mb-1 text-muted">${when}</div>` +
               rows
@@ -128,7 +134,7 @@ export function TimeChart({ times, series, unit, stack, height = 220, theme, win
     };
     // Rebuild when the shape changes; plain data updates go through setData below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [series.length, series.map((s) => s.label).join("\n"), unit, stack, height, theme]);
+  }, [series.length, series.map((s) => s.label).join("\n"), unit, stack, height, theme, bars]);
 
   useEffect(() => {
     plot.current?.setData([times, ...shown.map((s) => s.values)] as uPlot.AlignedData);

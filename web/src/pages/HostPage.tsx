@@ -67,7 +67,7 @@ export function HostPage() {
       {node?.kind === "kubernetes" && node.state !== "off" && <PodTable host={name} />}
       <PowerHistory host={name} />
       <StateHistory host={name} />
-      {dash.data && <PanelGrid panels={dash.data.panels} vars={{ host: name }} rangeSeconds={range.seconds} />}
+      {dash.data && <PanelGrid dashboard={dash.data.id} panels={dash.data.panels} vars={{ host: name }} rangeSeconds={range.seconds} />}
     </div>
   );
 }

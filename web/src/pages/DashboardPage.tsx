@@ -1,16 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { useParams, useSearchParams } from "react-router";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLocation, useNavigationType, useParams, useSearchParams } from "react-router";
 import { PanelGrid } from "../components/PanelGrid";
-import { api } from "../lib/api";
+import { api, type Section as SectionSpec } from "../lib/api";
 import { useRange } from "../lib/hooks";
-import { ErrorNote, PageHeader, skeleton } from "../components/ui";
+import { button, ErrorNote, field, fieldSm, PageHeader, skeleton } from "../components/ui";
 
 export function DashboardPage() {
   const { id = "" } = useParams();
   const [params, setParams] = useSearchParams();
-  const range = useRange();
   const dash = useQuery({ queryKey: ["dashboard", id], queryFn: ({ signal }) => api.dashboard(id, signal) });
+  const range = useRange(dash.data?.range);
+  const detail = dash.data?.detail;
+  const subject = (detail && params.get(detail.variable)) ?? "";
+  useScroll(subject, Boolean(dash.data));
   if (dash.error) return <ErrorNote error={dash.error} />;
   if (!dash.data) {
     return (
@@ -25,25 +29,136 @@ export function DashboardPage() {
     );
   }
   const vars = Object.fromEntries((dash.data.variables ?? []).map((v) => [v, params.get(v) ?? ""]));
+  const boxes = Object.fromEntries(Object.entries(vars).filter(([v]) => v !== detail?.variable));
+  const set = (name: string, value: string) =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      if (value) next.set(name, value);
+      else next.delete(name);
+      return next;
+    });
+  const view = detail && subject ? detail : dash.data;
+  const others = new URLSearchParams(params);
+  if (detail) others.delete(detail.variable);
+  others.delete("range"); // PageHeader adds it
   return (
     <div className="space-y-6">
-      <PageHeader title={dash.data.title} sub={dash.data.description} />
-      {Object.keys(vars).length > 0 && (
-        <Variables
-          key={params.toString()}
-          vars={vars}
-          set={(name, value) =>
-            setParams((p) => {
-              const next = new URLSearchParams(p);
-              if (value) next.set(name, value);
-              else next.delete(name);
-              return next;
-            })
-          }
+      {detail && subject ? (
+        <PageHeader
+          title={<span className="break-all">{subject}</span>}
+          mono
+          sub={detail.help}
+          back={{ to: others.size ? `?${others}` : `/d/${id}`, label: detail.back ?? dash.data.title }}
+        />
+      ) : (
+        <PageHeader
+          title={dash.data.title}
+          sub={dash.data.description}
+          actions={detail && <Open label={detail.label ?? detail.variable} open={(v) => set(detail.variable, v)} />}
         />
       )}
-      <PanelGrid panels={dash.data.panels} vars={vars} rangeSeconds={range.seconds} />
+      {Object.keys(boxes).length > 0 && <Variables key={params.toString()} vars={boxes} set={set} />}
+      {view.panels.length > 0 && <PanelGrid key={subject} dashboard={dash.data.id} panels={view.panels} vars={vars} rangeSeconds={range.seconds} />}
+      {view.sections?.map((s) => <Section key={`${subject}-${s.title}`} dashboard={dash.data.id} section={s} vars={vars} rangeSeconds={range.seconds} />)}
     </div>
+  );
+}
+
+// Where each visited page was scrolled to, by its place in the browser's history.
+const positions = new Map<string, number>();
+
+/**
+ * useScroll makes a detail view feel like a page of its own: opening it starts
+ * at the top, with the title focused, and Back returns to where the list was.
+ */
+function useScroll(subject: string, ready: boolean) {
+  const { key } = useLocation();
+  const how = useNavigationType();
+  const last = useRef(subject);
+  useLayoutEffect(() => {
+    if (!ready) return;
+    const save = () => positions.set(key, window.scrollY);
+    let restoring = 0;
+    if (last.current !== subject) {
+      last.current = subject;
+      const top = how === "POP" ? (positions.get(key) ?? 0) : 0;
+      window.scrollTo(0, top);
+      // Panels that load again make the page shorter at first, so try again as it grows.
+      const until = Date.now() + 1500;
+      const again = () => {
+        if (Math.abs(window.scrollY - top) < 2 || Date.now() > until) {
+          window.addEventListener("scroll", save, { passive: true });
+          return;
+        }
+        window.scrollTo(0, top);
+        restoring = requestAnimationFrame(again);
+      };
+      restoring = requestAnimationFrame(again);
+      const title = document.querySelector<HTMLElement>("main h1");
+      if (title) {
+        title.tabIndex = -1;
+        title.style.outline = "none";
+        title.focus({ preventScroll: true });
+      }
+    } else {
+      window.addEventListener("scroll", save, { passive: true });
+    }
+    return () => {
+      cancelAnimationFrame(restoring);
+      window.removeEventListener("scroll", save);
+    };
+  }, [key, subject, how, ready]);
+}
+
+/** Section is a titled group of panels. A collapsed one loads when it's opened, by hand or by a link to its id. */
+function Section({ dashboard, section, vars, rangeSeconds }: { dashboard: string; section: SectionSpec; vars: Record<string, string>; rangeSeconds: number }) {
+  const { hash, key } = useLocation();
+  const target = Boolean(section.id) && hash === `#${section.id}`;
+  const [open, setOpen] = useState(!section.collapsed || target);
+  const el = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!target) return;
+    setOpen(true);
+    // After it opens, so there's something to scroll to.
+    const t = setTimeout(() => el.current?.scrollIntoView({ block: "start" }), 50);
+    return () => clearTimeout(t);
+  }, [target, key]);
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <section ref={el} id={section.id} className="scroll-mt-20 space-y-3" aria-label={section.title}>
+      <div>
+        <h2 className="text-base font-semibold">
+          {section.collapsed ? (
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="-ml-1 inline-flex items-center gap-1 rounded-md pr-2 hover:text-accent">
+              <Chevron className="size-4 text-muted" /> {section.title}
+            </button>
+          ) : (
+            section.title
+          )}
+        </h2>
+        {section.help && <p className="text-sm text-muted">{section.help}</p>}
+      </div>
+      {open && <PanelGrid dashboard={dashboard} panels={section.panels} vars={vars} rangeSeconds={rangeSeconds} />}
+    </section>
+  );
+}
+
+/** Open goes to the detail view of something typed in. */
+function Open({ label, open }: { label: string; open: (value: string) => void }) {
+  const [draft, setDraft] = useState("");
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (draft.trim()) open(draft.trim());
+      }}
+    >
+      <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={label} aria-label={label} className={`${field} ${fieldSm} w-44`} />
+      <button type="submit" className={button("secondary", "sm")}>
+        Open
+      </button>
+    </form>
   );
 }
 

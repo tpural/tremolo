@@ -29,6 +29,7 @@ import (
 	"github.com/tpural/tremolo/internal/runbooks"
 	"github.com/tpural/tremolo/internal/state"
 	"github.com/tpural/tremolo/internal/storage"
+	"github.com/tpural/tremolo/internal/summary"
 	"github.com/tpural/tremolo/internal/users"
 )
 
@@ -74,6 +75,10 @@ type Options struct {
 	Agents *agents.Service
 	// Coverage finds gaps in what tremolo observes, for agents; nil turns it off.
 	Coverage *coverage.Source
+	// Summaries writes summary panels' notes; nil turns them off.
+	Summaries *summary.Service
+	// Countries finds addresses' countries; nil turns country panels off.
+	Countries Countries
 	// Limits apply to every query; AssistantLimits to assistant tokens'.
 	// Zero values take DefaultLimits and AssistantLimits.
 	Limits          Limits
@@ -158,6 +163,8 @@ func New(opts Options) http.Handler {
 			apiError(w, http.StatusNotFound, "trace storage is not enabled")
 		})
 	}
+	geoRoutes(mux, opts)
+	summaryRoutes(mux, opts)
 	if opts.Frontend != nil {
 		frontendRoutes(mux, opts)
 	}
@@ -321,13 +328,14 @@ func New(opts Options) http.Handler {
 			Title       string `json:"title"`
 			Description string `json:"description,omitempty"`
 			Group       string `json:"group,omitempty"`
+			Range       string `json:"range,omitempty"`
 		}
 		list := []summary{}
 		for _, d := range opts.Dashboards.List() {
 			if d.Hidden {
 				continue
 			}
-			list = append(list, summary{d.ID, d.Title, d.Description, d.Group})
+			list = append(list, summary{d.ID, d.Title, d.Description, d.Group, d.Range})
 		}
 		writeJSON(w, list)
 	})

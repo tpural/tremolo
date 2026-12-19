@@ -47,6 +47,8 @@ var guestRoutes = map[string]bool{
 	"GET /api/runbooks/{id}/versions": true,
 	"GET /api/runbooks/proposals":     true,
 
+	"GET /api/dashboards/{id}/summary/{panel}": true, // only editors start one
+	"POST /api/geo":                              true, // reads only: which countries addresses are in
 	"GET /api/metrics/label/{name}/values":       true,
 	"GET /api/traces/services/{name}/operations": true,
 	"GET /api/traces/trace/{id}":                 true,
@@ -84,6 +86,8 @@ var viewerRoutes = map[string]bool{
 	"GET /api/dashboards/{id}":                   true,
 	"GET /api/frontend":                          true,
 	"GET /api/frontend/{app}":                    true,
+	"GET /api/dashboards/{id}/summary/{panel}":   true, // only editors start one
+	"POST /api/geo":                              true, // reads only: which countries addresses are in
 	"GET /api/metrics/label/{name}/values":       true,
 	"GET /api/traces/services/{name}/operations": true,
 	"GET /api/traces/trace/{id}":                 true,

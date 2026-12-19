@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { rangeSeconds } from "./time";
 
-/** useRange is the page's time range, kept in the URL as ?range=1h. */
-export function useRange() {
+/** useRange is the page's time range, kept in the URL as ?range=1h. Without one it's the page's own default. */
+export function useRange(fallback = "1h") {
   const [params, setParams] = useSearchParams();
-  const label = params.get("range") ?? "1h";
+  const label = params.get("range") ?? fallback;
   const set = (r: string) =>
     setParams(
       (p) => {

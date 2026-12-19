@@ -1,42 +1,67 @@
 import { useQuery } from "@tanstack/react-query";
-import { useContext } from "react";
-import { api, type Panel as PanelSpec } from "../lib/api";
-import { emptyVars, fillLink, formatValue, legend, substitute } from "../lib/format";
-import { step } from "../lib/time";
+import { lazy, Suspense, useContext } from "react";
+import { useSearchParams } from "react-router";
+import { api, type LogEntry, type Panel as PanelSpec } from "../lib/api";
+import { builtins, emptyVars, fillLink, formatValue, legend, substitute } from "../lib/format";
+import { step, withRange } from "../lib/time";
 import { ThemeContext } from "./theme";
 import { Narrower } from "./ui";
+import { LogBars, LogStats, LogTable } from "./LogPanels";
 import { LogList } from "./LogList";
+import { SummaryPanel } from "./SummaryPanel";
+import { StatusPanel } from "./StatusPanel";
 import { TerminalView } from "./TerminalView";
 import { TimeChart } from "./TimeChart";
 
 interface Props {
+  /** The dashboard's ID, for panels the server fills in. */
+  dashboard?: string;
   panel: PanelSpec;
   vars: Record<string, string>;
   rangeSeconds: number;
 }
 
+// The map's shapes load only where there's a map.
+const CountriesPanel = lazy(() => import("./CountriesPanel"));
+
 const REFRESH = 30_000;
 const TERMINAL_LINES = 500;
 
-export function Panel({ panel, vars, rangeSeconds }: Props) {
-  const query = substitute(panel.query, vars);
+export function Panel({ dashboard = "", panel, vars, rangeSeconds }: Props) {
+  const query = substitute(panel.query, { ...builtins(rangeSeconds), ...vars });
   const missing = emptyVars(panel.query, vars);
+  const span = { gridColumn: `span ${panel.width} / span ${panel.width}` };
+  if (panel.type === "status") return <StatusPanel panel={panel} vars={vars} rangeSeconds={rangeSeconds} style={span} />;
+  const fromLogs = panel.source === "logs";
+  const props = { panel, query, rangeSeconds };
   return (
     <section
       className="flex min-w-0 flex-col rounded-xl border border-line bg-panel p-4"
-      style={{ gridColumn: `span ${panel.width} / span ${panel.width}` }}
+      style={span}
     >
-      <h3 className="mb-2 truncate text-sm font-medium text-muted" title={query}>
-        {panel.title}
-      </h3>
+      {panel.title && (
+        <h3 className={`${panel.help ? "" : "mb-2"} truncate text-sm font-medium text-muted`} title={query}>
+          {panel.title}
+        </h3>
+      )}
+      {panel.help && <p className="mb-2 text-xs text-muted">{panel.help}</p>}
       {missing.length > 0 ? (
         <p className="py-10 text-center text-xs text-muted">Pick a {missing.join(" and ")} above, or open one from a list on this page.</p>
       ) : (
         <>
-          {panel.type === "timeseries" && <TimeSeriesPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
-          {panel.type === "stat" && <StatPanel panel={panel} query={query} />}
-          {panel.type === "table" && <TablePanel panel={panel} query={query} />}
-          {panel.type === "logs" && <LogsPanel query={query} rangeSeconds={rangeSeconds} link={panel.link} />}
+          {fromLogs && panel.type === "timeseries" && <LogBars {...props} />}
+          {fromLogs && panel.type === "stat" && <LogStats {...props} />}
+          {fromLogs && panel.type === "table" && <LogTable {...props} />}
+          {!fromLogs && panel.type === "timeseries" && <TimeSeriesPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
+          {!fromLogs && panel.type === "stat" && <StatPanel panel={panel} query={query} />}
+          {!fromLogs && panel.type === "table" && <TablePanel panel={panel} query={query} />}
+          {panel.type === "logs" && <LogsPanel query={query} rangeSeconds={rangeSeconds} link={panel.link} empty={panel.empty} />}
+          {panel.type === "summary" && <SummaryPanel dashboard={dashboard} title={panel.title} vars={vars} rangeSeconds={rangeSeconds} />}
+          {panel.type === "countries" && (
+            <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-panel-2" />}>
+              <CountriesPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />
+            </Suspense>
+          )}
           {panel.type === "terminal" && <TerminalPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
         </>
       )}
@@ -44,7 +69,7 @@ export function Panel({ panel, vars, rangeSeconds }: Props) {
   );
 }
 
-function Problem({ error }: { error: unknown }) {
+export function Problem({ error }: { error: unknown }) {
   return (
     <p className="py-6 text-center text-xs text-bad">
       {error instanceof Error ? error.message : String(error)} <Narrower error={error} />
@@ -52,7 +77,8 @@ function Problem({ error }: { error: unknown }) {
   );
 }
 
-function Empty() {
+export function Empty({ text }: { text?: string }) {
+  if (text) return <p className="py-6 text-center text-sm text-muted">{text}</p>;
   return <p className="py-10 text-center text-xs text-muted">No data</p>;
 }
 
@@ -70,7 +96,7 @@ function TimeSeriesPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; que
   });
   if (q.error) return <Problem error={q.error} />;
   if (!q.data) return <div className="h-[220px] animate-pulse rounded-lg bg-panel-2" />;
-  if (!q.data.length) return <Empty />;
+  if (!q.data.length) return <Empty text={panel.empty} />;
   const end = Math.floor(Date.now() / 1000 / st) * st;
   // Align every series on one time axis.
   const times = [...new Set(q.data.flatMap((s) => s.values.map(([t]) => t)))].sort((a, b) => a - b);
@@ -125,7 +151,7 @@ function TablePanel({ panel, query }: { panel: PanelSpec; query: string }) {
   });
   if (q.error) return <Problem error={q.error} />;
   if (!q.data) return <div className="h-24 animate-pulse rounded-lg bg-panel-2" />;
-  if (!q.data.length) return <Empty />;
+  if (!q.data.length) return <Empty text={panel.empty} />;
   const rows = [...q.data].sort((a, b) => Number(b.value[1]) - Number(a.value[1]));
   return (
     <div className="max-h-80 overflow-auto">
@@ -148,7 +174,8 @@ function TablePanel({ panel, query }: { panel: PanelSpec; query: string }) {
   );
 }
 
-function LogsPanel({ query, rangeSeconds, link }: { query: string; rangeSeconds: number; link?: string }) {
+function LogsPanel({ query, rangeSeconds, link, empty }: { query: string; rangeSeconds: number; link?: string; empty?: string }) {
+  const [params] = useSearchParams();
   const q = useQuery({
     queryKey: ["logs", query, rangeSeconds],
     queryFn: ({ signal }) => {
@@ -160,8 +187,12 @@ function LogsPanel({ query, rangeSeconds, link }: { query: string; rangeSeconds:
   });
   if (q.error) return <Problem error={q.error} />;
   if (!q.data) return <div className="h-40 animate-pulse rounded-lg bg-panel-2" />;
-  if (!q.data.length) return <Empty />;
-  return <LogList entries={q.data} maxHeight="20rem" actions={link ? { link: (e) => fillLink(link, e) } : {}} />;
+  if (!q.data.length) return <Empty text={empty} />;
+  const open = (e: LogEntry) => {
+    const to = link && fillLink(link, e);
+    return to ? withRange(to, params.get("range")) : undefined;
+  };
+  return <LogList entries={q.data} maxHeight="20rem" actions={link ? { link: open } : {}} />;
 }
 
 function TerminalPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {
@@ -176,12 +207,12 @@ function TerminalPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query
   });
   if (q.error) return <Problem error={q.error} />;
   if (!q.data) return <div className="h-40 animate-pulse rounded-lg bg-panel-2" />;
-  if (!q.data.length) return <Empty />;
+  if (!q.data.length) return <Empty text={panel.empty} />;
   return (
     <TerminalView
       entries={q.data}
       fields={panel.terminal ?? { prompt: "prompt", command: "line", output: "output" }}
-      label={panel.title}
+      label={panel.title || "Terminal"}
       limit={TERMINAL_LINES}
     />
   );
