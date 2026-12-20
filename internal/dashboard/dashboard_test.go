@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,6 +64,15 @@ func TestParseErrors(t *testing.T) {
 		"field must name":         "id: a\ntitle: A\npanels: [{title: x, type: countries, query: '*', field: 'a) | x'}]",
 		"only for countr":         "id: a\ntitle: A\npanels: [{title: x, query: up, field: ip}]",
 		"need a prompt":           "id: a\ntitle: A\npanels: [{title: x, type: summary, query: '*'}]",
+		"two choices named":       "id: a\ntitle: A\nvariables: [{name: v, choices: [{name: x, title: X, query: q}, {name: x, title: Z, query: r}]}]\npanels: [{title: x, query: up}]",
+		"needs a title":           "id: a\ntitle: A\nvariables: [{name: v, choices: [{name: x, title: X}]}]\npanels: [{title: x, query: up}]",
+		"choice name":             "id: a\ntitle: A\nvariables: [{name: v, choices: [{name: 'A b', title: X, query: q}]}]\npanels: [{title: x, query: up}]",
+		"can't use other":         "id: a\ntitle: A\nvariables: [{name: v, choices: [{name: x, title: X, query: 'a:=$b'}]}]\npanels: [{title: x, query: up}]",
+		"and not \"range\"":       "id: a\ntitle: A\nvariables: [{name: range, choices: [{name: x, title: X, query: q}]}]\npanels: [{title: x, query: up}]",
+		"listed twice":            "id: a\ntitle: A\nvariables: [v, {name: v, choices: [{name: x, title: X, query: q}]}]\npanels: [{title: x, query: up}]",
+		"goes with choices":       "id: a\ntitle: A\nvariables: [{name: v, title: V}]\npanels: [{title: x, query: up}]",
+		"unknown field":           "id: a\ntitle: A\nvariables: [{name: v, label: V}]\npanels: [{title: x, query: up}]",
+		"without choices":         "id: a\ntitle: A\nvariables: [{name: v, choices: [{name: x, title: X, query: q}]}]\npanels: [{title: x, query: up}]\ndetail: {variable: v, panels: [{title: in, query: up}]}",
 		"are titled":              "id: a\ntitle: A\nvariables: [ip]\npanels: [{title: x, type: summary, query: '*', prompt: p}]\ndetail: {variable: ip, panels: [{title: x, type: summary, query: '*', prompt: p}]}",
 		"only they take":          "id: a\ntitle: A\npanels: [{title: x, query: up, prompt: y}]",
 		"must start with":         "id: a\ntitle: A\npanels: [{title: x, type: logs, query: '*', link: 'javascript:alert(1)'}]",
@@ -115,6 +125,44 @@ func TestSubstitute(t *testing.T) {
 	got, missing := Substitute(`ip:="$ip" host:="$host" cost:$5`, map[string]string{"ip": `a" or b\`, "host": ""})
 	if want := `ip:="a\" or b\\" host:="" cost:$5`; got != want || len(missing) != 1 || missing[0] != "host" {
 		t.Errorf("got %s, missing %v", got, missing)
+	}
+}
+
+func TestChoices(t *testing.T) {
+	d, err := Parse([]byte(`
+id: a
+title: A
+variables:
+  - ip
+  - name: level
+    title: Show
+    choices:
+      - {name: all, title: Everything, query: "*"}
+      - {name: errors, title: Only errors, query: 'level:in("error", "fatal")'}
+panels: [{title: x, type: logs, query: '$level'}]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(d.Variables)
+	if err != nil || !strings.HasPrefix(string(b), `["ip",{"name":"level","title":"Show","choices":[`) {
+		t.Errorf("variables in JSON = %s, %v", b, err)
+	}
+	for _, tt := range []struct{ level, want string }{
+		{"", `* ip:="a\"b" $levels`},
+		{"errors", `level:in("error", "fatal") ip:="a\"b" $levels`},
+		{`x" or *`, `* ip:="a\"b" $levels`},
+	} {
+		got, missing := d.Fill(`$level ip:="$ip" $levels`, func(name string) string {
+			return map[string]string{"ip": `a"b`, "level": tt.level}[name]
+		})
+		if got != tt.want || len(missing) != 0 {
+			t.Errorf("level %q: %s, missing %v", tt.level, got, missing)
+		}
+	}
+	// Text from the address that looks like a variable stays text.
+	if got, _ := d.Fill(`ip:="$ip"`, func(string) string { return "$level" }); got != `ip:="$level"` {
+		t.Errorf("got %s", got)
 	}
 }
 

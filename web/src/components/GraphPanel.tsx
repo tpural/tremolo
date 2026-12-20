@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { api, type GraphFields, type Panel as PanelSpec } from "../lib/api";
 import { countryName } from "../lib/countries";
 import { fillLink } from "../lib/format";
 import { clusters, ring, type Cluster, type GraphLink } from "../lib/graph";
-import { withRange } from "../lib/time";
+import { useKeep } from "../lib/hooks";
 import { Empty, Problem } from "./Panel";
 
 const ROWS = 2000; // the most a log query returns
@@ -53,7 +53,7 @@ export function GraphPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; q
 type Focus = { node: string } | { link: GraphLink } | null;
 
 export function ClusterView({ cluster, link, places, countries }: { cluster: Cluster; link?: string; places?: Record<string, string>; countries: boolean }) {
-  const [params] = useSearchParams();
+  const keep = useKeep();
   const [focus, setFocus] = useState<Focus>(null);
   const nodes = cluster.nodes.slice(0, SHOWN);
   const index = new Map(nodes.map((n, i) => [n, i]));
@@ -128,7 +128,7 @@ export function ClusterView({ cluster, link, places, countries }: { cluster: Clu
             const events = { onPointerEnter: () => setFocus({ node: n }), onFocus: () => setFocus({ node: n }), onBlur: () => setFocus(null) };
             const style = { opacity: near(n) ? 1 : 0.35 };
             return to ? (
-              <Link key={n} to={withRange(to, params.get("range"))} aria-label={`Open ${n}`} {...events} style={style} className="hover:underline">
+              <Link key={n} to={keep(to)} aria-label={`Open ${n}`} {...events} style={style} className="hover:underline">
                 {dot}
               </Link>
             ) : (

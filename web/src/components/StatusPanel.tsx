@@ -1,10 +1,10 @@
 import { useQueries } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import type { CSSProperties } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
+import { Link, useLocation } from "react-router";
 import { api, type Check, type Panel as PanelSpec } from "../lib/api";
 import { agoWords, builtins, outOfBounds, substitute } from "../lib/format";
-import { withRange } from "../lib/time";
+import { useKeep } from "../lib/hooks";
 import { callout, message } from "./ui";
 
 const LINES = 500;
@@ -88,10 +88,10 @@ export function StatusPanel({ panel, vars, rangeSeconds, style }: { panel: Panel
 }
 
 function More({ link }: { link: string }) {
-  const [params] = useSearchParams();
+  const keep = useKeep();
   const { search } = useLocation();
   // A link to a section stays on this page with everything in its address.
-  const to = link.startsWith("#") ? { search, hash: link } : withRange(link, params.get("range"));
+  const to = link.startsWith("#") ? { search, hash: link } : keep(link);
   return (
     <Link to={to} className="mt-1 inline-block font-medium text-accent hover:underline">
       Show details

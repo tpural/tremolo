@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
-import { useEffect, useState } from "react";
+import { useLocation, useSearchParams } from "react-router";
+import { createContext, useContext, useEffect, useState } from "react";
 import { api } from "./api";
-import { rangeSeconds } from "./time";
+import { rangeSeconds, withRange } from "./time";
+import { withChoices } from "./variables";
 
 /** useRange is the page's time range, kept in the URL as ?range=1h. Without one it's the page's own default. */
 export function useRange(fallback = "1h") {
@@ -17,6 +18,17 @@ export function useRange(fallback = "1h") {
       { replace: true },
     );
   return { label, seconds: rangeSeconds(label), set };
+}
+
+/** Picked holds the dashboard's choices other than the defaults, by variable. */
+export const Picked = createContext<Record<string, string>>({});
+
+/** useKeep returns a function that keeps the page's time range and choices in a panel's link. */
+export function useKeep() {
+  const [params] = useSearchParams();
+  const { pathname } = useLocation();
+  const picked = useContext(Picked);
+  return (to: string) => withRange(withChoices(to, pathname, picked), params.get("range"));
 }
 
 export function useHosts() {

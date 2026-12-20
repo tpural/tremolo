@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/fstest"
@@ -19,8 +20,10 @@ import (
 
 func TestSummary(t *testing.T) {
 	var asked atomic.Int32
+	var queries sync.Map
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/select/") {
+			queries.Store(strings.Split(r.FormValue("query"), " |")[0], true)
 			_, _ = w.Write([]byte(`{"_time":"1","line":"ls"}` + "\n"))
 			return
 		}
@@ -32,8 +35,11 @@ func TestSummary(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "a.yaml"), []byte(`
 id: a
 title: A
-variables: [ip]
+variables:
+  - ip
+  - {name: who, choices: [{name: all, title: All, query: "*"}, {name: some, title: Some, query: 'kind:="a b"'}]}
 panels:
+  - {title: picked, type: summary, query: 'x $who', prompt: p}
   - {title: all, type: summary, query: x, prompt: p}
   - {title: logs, type: logs, query: x}
 detail:
@@ -82,4 +88,24 @@ detail:
 	if n := asked.Load(); n != 3 {
 		t.Errorf("asked %d times in all, want 3", n)
 	}
+	// Unset, the default and an unknown name are one note; a query in the address is never used.
+	ready("picked?range=60")
+	ready("picked?range=60&var-who=all")
+	ready("picked?range=60&var-who=secret:*")
+	ready("picked?range=60&var-who=some")
+	if n := asked.Load(); n != 5 {
+		t.Errorf("asked %d times in all, want 5", n)
+	}
+	if _, ok := queries.Load(`x *`); !ok {
+		t.Error("the default's query wasn't asked")
+	}
+	if _, ok := queries.Load(`x kind:="a b"`); !ok {
+		t.Error("the choice's query wasn't asked")
+	}
+	queries.Range(func(k, _ any) bool {
+		if strings.Contains(k.(string), "secret") {
+			t.Errorf("asked %q", k)
+		}
+		return true
+	})
 }

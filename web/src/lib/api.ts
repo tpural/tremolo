@@ -465,7 +465,7 @@ export interface Dashboard {
   title: string;
   description?: string;
   group?: string;
-  variables?: string[];
+  variables?: Variable[];
   /** The time range the page opens with (default 1h). */
   range?: string;
   panels: Panel[];
@@ -479,6 +479,16 @@ export interface Section {
   help?: string;
   collapsed?: boolean;
   panels: Panel[];
+}
+
+/** A name takes any text; with choices, one of them by name. */
+export type Variable = string | ChoiceVariable;
+
+export interface ChoiceVariable {
+  name: string;
+  title?: string;
+  /** The first is the default. */
+  choices: { name: string; title: string; query: string }[];
 }
 
 /** A page about one thing, shown in place of the dashboard while its variable has a value. */

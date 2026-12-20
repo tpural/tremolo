@@ -3,8 +3,9 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigationType, useParams, useSearchParams } from "react-router";
 import { PanelGrid } from "../components/PanelGrid";
-import { api, type Section as SectionSpec } from "../lib/api";
-import { useRange } from "../lib/hooks";
+import { api, type ChoiceVariable, type Section as SectionSpec } from "../lib/api";
+import { Picked, useRange } from "../lib/hooks";
+import { choiceVariables, fillChoices, pick, usesVariable } from "../lib/variables";
 import { button, ErrorNote, field, fieldSm, PageHeader, skeleton } from "../components/ui";
 
 export function DashboardPage() {
@@ -28,7 +29,7 @@ export function DashboardPage() {
       </div>
     );
   }
-  const vars = Object.fromEntries((dash.data.variables ?? []).map((v) => [v, params.get(v) ?? ""]));
+  const vars = Object.fromEntries((dash.data.variables ?? []).filter((v) => typeof v === "string").map((v) => [v, params.get(v) ?? ""]));
   const boxes = Object.fromEntries(Object.entries(vars).filter(([v]) => v !== detail?.variable));
   const set = (name: string, value: string) =>
     setParams((p) => {
@@ -37,30 +38,49 @@ export function DashboardPage() {
       else next.delete(name);
       return next;
     });
-  const view = detail && subject ? detail : dash.data;
+  const page = detail && subject ? detail : dash.data;
+  const choices = choiceVariables(dash.data.variables);
+  const chosen = Object.fromEntries(choices.map((v) => [v.name, pick(v, params.get(v.name)).name]));
+  const picked = Object.fromEntries(choices.filter((v) => chosen[v.name] !== v.choices[0].name).map((v) => [v.name, chosen[v.name]]));
+  const view = fillChoices(page, choices, chosen);
+  const lists = choices.filter((v) => usesVariable(page, v.name));
+  const asked = { ...vars, ...chosen }; // what a summary's server needs to fill in its query
+  const choose = (v: ChoiceVariable, name: string) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (name === v.choices[0].name) next.delete(v.name);
+        else next.set(v.name, name);
+        return next;
+      },
+      { replace: true },
+    );
   const others = new URLSearchParams(params);
   if (detail) others.delete(detail.variable);
   others.delete("range"); // PageHeader adds it
   return (
-    <div className="space-y-6">
-      {detail && subject ? (
-        <PageHeader
-          title={<span className="break-all">{subject}</span>}
-          mono
-          sub={detail.help}
-          back={{ to: others.size ? `?${others}` : `/d/${id}`, label: detail.back ?? dash.data.title }}
-        />
-      ) : (
-        <PageHeader
-          title={dash.data.title}
-          sub={dash.data.description}
-          actions={detail && <Open label={detail.label ?? detail.variable} open={(v) => set(detail.variable, v)} />}
-        />
-      )}
-      {Object.keys(boxes).length > 0 && <Variables key={params.toString()} vars={boxes} set={set} />}
-      {view.panels.length > 0 && <PanelGrid key={subject} dashboard={dash.data.id} panels={view.panels} vars={vars} rangeSeconds={range.seconds} />}
-      {view.sections?.map((s) => <Section key={`${subject}-${s.title}`} dashboard={dash.data.id} section={s} vars={vars} rangeSeconds={range.seconds} />)}
-    </div>
+    <Picked value={picked}>
+      <div className="space-y-6">
+        {detail && subject ? (
+          <PageHeader
+            title={<span className="break-all">{subject}</span>}
+            mono
+            sub={detail.help}
+            back={{ to: others.size ? `?${others}` : `/d/${id}`, label: detail.back ?? dash.data.title }}
+          />
+        ) : (
+          <PageHeader
+            title={dash.data.title}
+            sub={dash.data.description}
+            actions={detail && <Open label={detail.label ?? detail.variable} open={(v) => set(detail.variable, v)} />}
+          />
+        )}
+        {Object.keys(boxes).length > 0 && <Variables key={params.toString()} vars={boxes} set={set} />}
+        {lists.length > 0 && <Choices variables={lists} chosen={chosen} choose={choose} />}
+        {view.panels.length > 0 && <PanelGrid key={subject} dashboard={dash.data.id} panels={view.panels} vars={asked} rangeSeconds={range.seconds} />}
+        {view.sections?.map((s) => <Section key={`${subject}-${s.title}`} dashboard={dash.data.id} section={s} vars={asked} rangeSeconds={range.seconds} />)}
+      </div>
+    </Picked>
   );
 }
 
@@ -159,6 +179,26 @@ function Open({ label, open }: { label: string; open: (value: string) => void })
         Open
       </button>
     </form>
+  );
+}
+
+/** A list per variable with choices; a choice other than the default lives in the page address. */
+function Choices({ variables, chosen, choose }: { variables: ChoiceVariable[]; chosen: Record<string, string>; choose: (v: ChoiceVariable, name: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-x-5 gap-y-3">
+      {variables.map((v) => (
+        <label key={v.name} className="flex min-w-0 items-center gap-2 text-sm text-muted">
+          {v.title ?? v.name}
+          <select value={chosen[v.name]} onChange={(e) => choose(v, e.target.value)} className={`${field} ${fieldSm} min-w-0`}>
+            {v.choices.map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
+    </div>
   );
 }
 

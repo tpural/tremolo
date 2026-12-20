@@ -149,6 +149,33 @@ A dashboard can list `variables`. Each is taken from the page's address: with `v
 shows a box per variable to set it, and a panel whose query uses an empty variable asks for one
 instead of running. Host pages fill `$host` themselves.
 
+With `choices`, a variable is a list to pick from instead of a box:
+
+```yaml
+variables:
+  - session                 # takes any text, as above
+  - name: level
+    title: Show             # the label (default: the name)
+    choices:
+      - {name: all, title: Everything, query: "*"}
+      - {name: errors, title: Only errors, query: 'level:in(error, fatal)'}
+panels:
+  - title: Log lines by service
+    type: table
+    source: logs
+    query: 'service.name:* $level | stats by (service.name) count() lines'
+    columns: [...]
+```
+
+- `$level` becomes the choice's `query`, exactly as written, so it goes outside quotes. It can be
+  any part of a query, but can't use other variables.
+- The first choice is the default, so the panels load right away.
+- Only a choice's name is in the page's address (`?level=errors`), never its query. An unknown name
+  means the default.
+- The list shows on pages with a panel that uses the variable. Links in panels to the same
+  dashboard keep the choice, so it's still there after looking at one thing and going back.
+- A `summary` panel that uses the variable gets a note of its own for each choice.
+
 `$__range` is always there: the page's time range, e.g. `604800s`, as in
 `sum(increase(errors_total[$__range]))`.
 

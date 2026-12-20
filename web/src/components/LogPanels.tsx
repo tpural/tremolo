@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, TriangleAlert } from "lucide-react";
 import { useContext, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { api, type Column, type LogEntry, type Panel as PanelSpec } from "../lib/api";
 import { countryName } from "../lib/countries";
 import { agoWords, fillLink, formatValue } from "../lib/format";
-import { bucket, perBucket, RANGES, lastWords, withRange } from "../lib/time";
+import { useKeep } from "../lib/hooks";
+import { bucket, perBucket, RANGES, lastWords } from "../lib/time";
 import { Empty, Problem } from "./Panel";
 import { ThemeContext } from "./theme";
 import { TimeChart } from "./TimeChart";
@@ -135,7 +136,7 @@ export function LogStats({ panel, query, rangeSeconds }: Props) {
 
 /** LogTable is a row per result of a query, with named columns. On phones each row stacks. */
 export function LogTable({ panel, query, rangeSeconds }: Props) {
-  const [params] = useSearchParams();
+  const keep = useKeep();
   const columns = panel.columns ?? [];
   const q = useRows(query, rangeSeconds, ROWS);
   const countries = useCountries(columns, q.data ?? []);
@@ -147,7 +148,7 @@ export function LogTable({ panel, query, rangeSeconds }: Props) {
     const to = c.link && row[c.field] ? fillLink(c.link, row) : undefined;
     if (!to) return value;
     return (
-      <Link to={withRange(to, params.get("range"))} className="font-medium text-accent hover:underline">
+      <Link to={keep(to)} className="font-medium text-accent hover:underline">
         {value}
       </Link>
     );

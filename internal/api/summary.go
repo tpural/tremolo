@@ -32,15 +32,14 @@ func summaryRoutes(mux *http.ServeMux, opts Options) {
 			apiError(w, http.StatusBadRequest, "range must be a number of seconds within the query limit")
 			return
 		}
-		vars := map[string]string{"__range": q.Get("range") + "s"}
 		for _, v := range d.Variables {
-			vars[v] = q.Get("var-" + v)
-			if len(vars[v]) > 200 {
-				apiError(w, http.StatusBadRequest, v+" is too long")
+			if len(q.Get("var-"+v.Name)) > 200 {
+				apiError(w, http.StatusBadRequest, v.Name+" is too long")
 				return
 			}
 		}
-		query, missing := dashboard.Substitute(p.Query, vars)
+		filled, _ := dashboard.Substitute(p.Query, map[string]string{"__range": q.Get("range") + "s"})
+		query, missing := d.Fill(filled, func(name string) string { return q.Get("var-" + name) })
 		if len(missing) > 0 {
 			apiError(w, http.StatusBadRequest, "pick a "+missing[0]+" first")
 			return

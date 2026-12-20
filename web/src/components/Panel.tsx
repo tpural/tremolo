@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useContext } from "react";
-import { useSearchParams } from "react-router";
 import { api, type LogEntry, type Panel as PanelSpec } from "../lib/api";
 import { builtins, emptyVars, fillLink, formatValue, legend, substitute } from "../lib/format";
-import { step, withRange } from "../lib/time";
+import { useKeep } from "../lib/hooks";
+import { step } from "../lib/time";
 import { ThemeContext } from "./theme";
 import { Narrower } from "./ui";
 import { LogBars, LogStats, LogTable } from "./LogPanels";
@@ -177,7 +177,7 @@ function TablePanel({ panel, query }: { panel: PanelSpec; query: string }) {
 }
 
 function LogsPanel({ query, rangeSeconds, link, empty }: { query: string; rangeSeconds: number; link?: string; empty?: string }) {
-  const [params] = useSearchParams();
+  const keep = useKeep();
   const q = useQuery({
     queryKey: ["logs", query, rangeSeconds],
     queryFn: ({ signal }) => {
@@ -192,7 +192,7 @@ function LogsPanel({ query, rangeSeconds, link, empty }: { query: string; rangeS
   if (!q.data.length) return <Empty text={empty} />;
   const open = (e: LogEntry) => {
     const to = link && fillLink(link, e);
-    return to ? withRange(to, params.get("range")) : undefined;
+    return to ? keep(to) : undefined;
   };
   return <LogList entries={q.data} maxHeight="20rem" actions={link ? { link: open } : {}} />;
 }
