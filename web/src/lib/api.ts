@@ -423,9 +423,20 @@ export interface SummaryResult {
   error?: string;
 }
 
+/** The log fields of a graph panel, whose every line links two things. */
+export interface GraphFields {
+  from: string;
+  to: string;
+  group: string;
+  note?: string;
+  label?: string;
+  weight?: string;
+  countries?: boolean;
+}
+
 export interface Panel {
   title: string;
-  type: "timeseries" | "stat" | "table" | "logs" | "terminal" | "countries" | "summary" | "status";
+  type: "timeseries" | "stat" | "table" | "logs" | "terminal" | "countries" | "graph" | "summary" | "status";
   /** A line of text under the title. */
   help?: string;
   /** Shown instead of "No data". */
@@ -437,6 +448,7 @@ export interface Panel {
   /** Countries panels: the log field holding an IP address. */
   field?: string;
   terminal?: TerminalFields;
+  graph?: GraphFields;
   /** Logs panels: an "open" link per line, e.g. "?session={session}". */
   link?: string;
   query: string;

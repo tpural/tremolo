@@ -28,10 +28,10 @@ dashboards:
 
 | Panel key | Meaning |
 |---|---|
-| `type` | `timeseries` (default), `stat`, `table`, `logs`, `terminal`, `countries`, `summary` or `status` |
+| `type` | `timeseries` (default), `stat`, `table`, `logs`, `terminal`, `countries`, `graph`, `summary` or `status` |
 | `help` | A line of text under the title |
 | `empty` | What to say instead of "No data" |
-| `query` | MetricsQL/PromQL, or LogsQL for `logs`, `terminal`, `countries` and `summary` panels and with `source: logs`. Variables such as `$host` are filled in (see below). |
+| `query` | MetricsQL/PromQL, or LogsQL for `logs`, `terminal`, `countries`, `graph` and `summary` panels and with `source: logs`. Variables such as `$host` are filled in (see below). |
 | `source` | For `timeseries`, `stat` and `table` panels: `metrics` (default) or `logs` (below) |
 | `columns` | With `source: logs`: the fields a `stat` or `table` shows (below) |
 | `checks` | For `status` panels: what to check, instead of `query` (below) |
@@ -42,8 +42,9 @@ dashboards:
 | `warn` / `bad` | Thresholds that color `stat` and `table` values |
 | `terminal` | For `terminal` panels: the log fields to draw (below) |
 | `field` | For `countries` panels: the log field holding an IP address |
+| `graph` | For `graph` panels: the log fields to draw (below) |
 | `prompt` | For `summary` panels: what the reader wants to know |
-| `link` | For `logs` and `countries` panels: an "open" link on each line, built from its fields, e.g. `?session={session}`. It must start with `?` or `/` |
+| `link` | For `logs`, `countries` and `graph` panels: an "open" link on each line (address, dot), built from its fields, e.g. `?session={session}`. It must start with `?` or `/` |
 
 A dashboard with the same `id` as a built-in replaces it.
 
@@ -174,6 +175,31 @@ An address's country is where it's registered, not proof of where a person is: V
 servers show up as the country they're in. Lookups use a database in tremolo's image
 ([DB-IP](https://db-ip.com) lite, CC BY 4.0), so no address is sent anywhere. It's as new as the
 release; `--country-db` points to another one in MaxMind's format.
+
+## Graph panels
+
+A `graph` panel draws which things belong together. Each log line is a link between two of them, so
+something else has to work the links out and log them, such as a scheduled job. Links with the same
+`group` form one cluster under the group's name. Pointing at a dot shows what it's linked to, and
+pointing at a line shows why.
+
+```yaml
+      - title: Services that call each other
+        type: graph
+        query: 'service.name:=service-map type:=call'
+        link: "/d/service?name={id}"   # optional: each dot links here, {id} being its value
+        width: 12
+        graph:
+          from: caller      # the two ends
+          to: callee
+          group: team       # links with the same value are drawn together
+          note: purpose     # optional: a line about the group
+          label: endpoints  # optional: what links the two
+          weight: share     # optional: 0 to 1, how thick the line is
+          countries: false  # true when the ends are IP addresses, to name their countries
+```
+
+It reads at most 2,000 links, the most linked groups first, and draws up to 24 dots in each.
 
 ## Summary panels
 

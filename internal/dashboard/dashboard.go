@@ -72,9 +72,9 @@ type Panel struct {
 	Help string `json:"help,omitempty"`
 	// Empty is shown instead of "No data" when a query finds nothing.
 	Empty string `json:"empty,omitempty"`
-	// Type is timeseries, stat, table, logs, terminal, countries, summary or status.
+	// Type is timeseries, stat, table, logs, terminal, countries, graph, summary or status.
 	Type string `json:"type"`
-	// Query is MetricsQL (PromQL) for metric panels and LogsQL for logs, terminal, countries and summary panels.
+	// Query is MetricsQL (PromQL) for metric panels and LogsQL for logs, terminal, countries, graph and summary panels.
 	Query string `json:"query"`
 	// Source, on timeseries, stat and table panels, is "metrics" (default) or "logs", which makes Query LogsQL:
 	// timeseries count matching lines as bars, stats show Columns of the first row, tables a row per line.
@@ -96,13 +96,15 @@ type Panel struct {
 	Bad  *float64 `json:"bad,omitempty"`
 	// Terminal names the log fields a terminal panel draws.
 	Terminal *TerminalFields `json:"terminal,omitempty"`
+	// Graph names the log fields a graph panel draws.
+	Graph *GraphFields `json:"graph,omitempty"`
 	// Prompt, on a summary panel, says what the reader wants to know from the
 	// lines. It's only sent to the AI model.
 	Prompt string `json:"prompt,omitempty"`
 	// Field, on a countries panel, is the log field holding an IP address.
 	Field string `json:"field,omitempty"`
 	// Link, on a logs panel, gives each line an "open" link built from its
-	// fields (on a countries panel, each address, from Field), e.g. "?session={session}" to fill this dashboard's $session.
+	// fields (on a countries panel, each address, from Field; on a graph panel, each dot, as {id}), e.g. "?session={session}" to fill this dashboard's $session.
 	// It must start with "?" or "/" (a page of this site).
 	Link string `json:"link,omitempty"`
 }
@@ -120,6 +122,22 @@ type TerminalFields struct {
 	Group string `json:"group,omitempty"`
 	// Duration is the field with how many milliseconds a command ran. Setting it shows the pause before each command.
 	Duration string `json:"duration,omitempty"`
+}
+
+// GraphFields are the log fields of a graph panel, whose every line is a link
+// between two things, the values of From and To. Links with the same Group are
+// drawn together under its value.
+type GraphFields struct {
+	From  string `json:"from"`
+	To    string `json:"to"`
+	Group string `json:"group"`
+	// Note is a line about the group, Label says what links the two.
+	Note  string `json:"note,omitempty"`
+	Label string `json:"label,omitempty"`
+	// Weight, from 0 to 1, makes a link's line thicker.
+	Weight string `json:"weight,omitempty"`
+	// Countries says that From and To are IP addresses, and names their countries.
+	Countries bool `json:"countries,omitempty"`
 }
 
 // Column is one field of the rows a LogsQL query returns.
@@ -158,7 +176,7 @@ type Check struct {
 }
 
 var (
-	panelTypes = []string{"timeseries", "stat", "table", "logs", "terminal", "countries", "summary", "status"}
+	panelTypes = []string{"timeseries", "stat", "table", "logs", "terminal", "countries", "graph", "summary", "status"}
 	sources    = []string{"", "metrics", "logs"}
 	formats    = []string{"", "text", "time", "country", "badge", "short", "percent", "percentunit", "bytes", "bytes/s", "seconds", "ms", "celsius"}
 	// ranges are the ones the page's picker offers.
@@ -350,6 +368,7 @@ func checkPanel(p *Panel) []error {
 	} else if p.Terminal != nil {
 		errs = append(errs, fmt.Errorf("panel %q: terminal is only for terminal panels", p.Title))
 	}
+	errs = append(errs, checkGraph(p)...)
 	if (p.Type == "summary") != (strings.TrimSpace(p.Prompt) != "") {
 		errs = append(errs, fmt.Errorf("panel %q: summary panels need a prompt, and only they take one", p.Title))
 	}
@@ -361,8 +380,8 @@ func checkPanel(p *Panel) []error {
 		errs = append(errs, fmt.Errorf("panel %q: field is only for countries panels", p.Title))
 	}
 	if p.Link != "" {
-		if p.Type != "logs" && p.Type != "countries" {
-			errs = append(errs, fmt.Errorf("panel %q: link is only for logs and countries panels", p.Title))
+		if !slices.Contains([]string{"logs", "countries", "graph"}, p.Type) {
+			errs = append(errs, fmt.Errorf("panel %q: link is only for logs, countries and graph panels", p.Title))
 		} else if !siteLink(p.Link) {
 			errs = append(errs, fmt.Errorf("panel %q: link must start with ? or / (a page of this site)", p.Title))
 		}
@@ -371,6 +390,27 @@ func checkPanel(p *Panel) []error {
 		errs = append(errs, fmt.Errorf("panel %q: width must be 1-12", p.Title))
 	}
 	return errs
+}
+
+func checkGraph(p *Panel) []error {
+	if (p.Type == "graph") != (p.Graph != nil) {
+		return []error{fmt.Errorf("panel %q: graph panels need graph, and only they take it", p.Title)}
+	}
+	if p.Graph == nil {
+		return nil
+	}
+	g := p.Graph
+	for _, f := range []string{g.From, g.To, g.Group} {
+		if !fieldName.MatchString(f) {
+			return []error{fmt.Errorf("panel %q: graph needs the log fields from, to and group", p.Title)}
+		}
+	}
+	for _, f := range []string{g.Note, g.Label, g.Weight} {
+		if f != "" && !fieldName.MatchString(f) {
+			return []error{fmt.Errorf("panel %q: graph: %q isn't a log field", p.Title, f)}
+		}
+	}
+	return nil
 }
 
 func checkStatus(p *Panel) []error {
