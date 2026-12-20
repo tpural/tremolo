@@ -7,6 +7,7 @@ import { step, withRange } from "../lib/time";
 import { ThemeContext } from "./theme";
 import { Narrower } from "./ui";
 import { LogBars, LogStats, LogTable } from "./LogPanels";
+import { GraphPanel } from "./GraphPanel";
 import { LogList } from "./LogList";
 import { SummaryPanel } from "./SummaryPanel";
 import { StatusPanel } from "./StatusPanel";
@@ -62,6 +63,7 @@ export function Panel({ dashboard = "", panel, vars, rangeSeconds }: Props) {
               <CountriesPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />
             </Suspense>
           )}
+          {panel.type === "graph" && <GraphPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
           {panel.type === "terminal" && <TerminalPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
         </>
       )}
