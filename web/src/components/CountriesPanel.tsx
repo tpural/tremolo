@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { api, type Panel as PanelSpec } from "../lib/api";
 import { bins, byCountry, type Address, type Country } from "../lib/countries";
 import { fillLink, formatValue } from "../lib/format";
-import { withRange } from "../lib/time";
+import { useKeep } from "../lib/hooks";
 import world from "../lib/world.json";
 import { Empty, Problem } from "./Panel";
 
@@ -149,7 +149,7 @@ export default function CountriesPanel({ panel, query, rangeSeconds }: { panel: 
 }
 
 function Row({ c, most, field, legend, link, open, toggle }: { c: Country; most: number; field: string; legend?: string; link?: string; open: boolean; toggle: () => void }) {
-  const [params] = useSearchParams();
+  const keep = useKeep();
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
     <li className="border-b border-line last:border-0">
@@ -173,7 +173,7 @@ function Row({ c, most, field, legend, link, open, toggle }: { c: Country; most:
             return (
               <li key={a.ip} className="flex items-center justify-between gap-2 pr-1">
                 {to ? (
-                  <Link to={withRange(to, params.get("range"))} className="truncate text-accent hover:underline">
+                  <Link to={keep(to)} className="truncate text-accent hover:underline">
                     {a.ip}
                   </Link>
                 ) : (

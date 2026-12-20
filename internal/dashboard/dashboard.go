@@ -28,7 +28,7 @@ type Dashboard struct {
 	// Group places the dashboard in the navigation, e.g. "Services".
 	Group string `json:"group,omitempty"`
 	// Variables are filled in by the page, e.g. $host on a host page.
-	Variables []string `json:"variables,omitempty"`
+	Variables []Variable `json:"variables,omitempty"`
 	// Hidden dashboards are used by built-in pages and left out of the navigation.
 	Hidden bool `json:"hidden,omitempty"`
 	// Range is the time range the page opens with, e.g. "7d" (default "1h").
@@ -264,10 +264,11 @@ func Parse(b []byte) (Dashboard, error) {
 	if !slices.Contains(ranges, d.Range) {
 		errs = append(errs, fmt.Errorf("range must be one of %v", ranges[1:]))
 	}
+	errs = append(errs, checkVariables(d.Variables)...)
 	errs = append(errs, checkPage(&d.Panels, d.Sections)...)
 	if d.Detail != nil {
-		if !slices.Contains(d.Variables, d.Detail.Variable) {
-			errs = append(errs, fmt.Errorf("detail: variable %q must be one of the dashboard's variables", d.Detail.Variable))
+		if !slices.ContainsFunc(d.Variables, func(v Variable) bool { return v.Name == d.Detail.Variable && len(v.Choices) == 0 }) {
+			errs = append(errs, fmt.Errorf("detail: variable %q must be one of the dashboard's variables, without choices", d.Detail.Variable))
 		}
 		if len(d.Detail.Panels) == 0 && len(d.Detail.Sections) == 0 {
 			errs = append(errs, errors.New("detail: no panels"))
