@@ -9,7 +9,7 @@ import { useKeep } from "../lib/hooks";
 import { Empty, Problem } from "./Panel";
 
 const ROWS = 2000; // the most a log query returns
-const SHOWN = 24; // dots in a cluster
+const SHOWN = 24; // dots in a cluster, until "Show all"
 const WIDE = 12; // dots from which a cluster gets a row to itself
 const LONGEST = 24; // characters of a label
 const LETTER = 7.3; // the width of one, in the label's font
@@ -55,7 +55,8 @@ type Focus = { node: string } | { link: GraphLink } | null;
 export function ClusterView({ cluster, link, places, countries }: { cluster: Cluster; link?: string; places?: Record<string, string>; countries: boolean }) {
   const keep = useKeep();
   const [focus, setFocus] = useState<Focus>(null);
-  const nodes = cluster.nodes.slice(0, SHOWN);
+  const [all, setAll] = useState(false);
+  const nodes = all ? cluster.nodes : cluster.nodes.slice(0, SHOWN);
   const index = new Map(nodes.map((n, i) => [n, i]));
   const links = cluster.links.filter((l) => index.has(l.from) && index.has(l.to));
   const place = (n: string) => (countries && places ? countryName(places[n] ?? "") : "");
@@ -144,6 +145,11 @@ export function ClusterView({ cluster, link, places, countries }: { cluster: Clu
         {detail}
         {!focus && extra > 0 && ` (and ${extra.toLocaleString()} more not drawn)`}
       </p>
+      {cluster.nodes.length > SHOWN && (
+        <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="text-xs text-accent hover:underline">
+          {all ? `Show the first ${SHOWN}` : `Show all ${cluster.nodes.length.toLocaleString()}`}
+        </button>
+      )}
     </figure>
   );
 }
