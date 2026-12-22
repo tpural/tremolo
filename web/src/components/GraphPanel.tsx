@@ -6,6 +6,7 @@ import { countryName } from "../lib/countries";
 import { fillLink, visible } from "../lib/format";
 import { bunches, clusters, networkOf, ring, type Cluster, type GraphLink } from "../lib/graph";
 import { useKeep } from "../lib/hooks";
+import { usePanelScope } from "../lib/panelScope";
 import { Empty, Problem } from "./Panel";
 import { field, fieldSm, seg } from "./ui";
 
@@ -20,11 +21,12 @@ const short = (s: string) => (s.length > LONGEST ? `${s.slice(0, LONGEST - 1)}â€
 /** GraphPanel draws log lines, each a link between two things, as a cluster of dots per group. Field values are only ever shown as text. */
 export function GraphPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {
   const fields = panel.graph as GraphFields;
+  const scope = usePanelScope();
   const q = useQuery({
     queryKey: ["rows", query, rangeSeconds, ROWS],
     queryFn: ({ signal }) => {
       const end = Math.floor(Date.now() / 1000);
-      return api.rows(query, end - rangeSeconds, end, ROWS, signal);
+      return api.rows(query, end - rangeSeconds, end, ROWS, signal, scope);
     },
     refetchInterval: 60_000,
     placeholderData: (prev) => prev,

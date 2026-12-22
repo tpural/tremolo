@@ -7,6 +7,7 @@ import { countryName } from "../lib/countries";
 import { agoWords, fillLink, formatValue, visible } from "../lib/format";
 import { useKeep } from "../lib/hooks";
 import { nextSort, numeric, sortRows, type Sort } from "../lib/tables";
+import { usePanelScope } from "../lib/panelScope";
 import { bucket, perBucket, RANGES, lastWords } from "../lib/time";
 import { Empty, Problem } from "./Panel";
 import { ThemeContext } from "./theme";
@@ -25,11 +26,12 @@ const REFRESH = 30_000;
 const ROWS = 200;
 
 function useRows(query: string, rangeSeconds: number, limit: number) {
+  const scope = usePanelScope();
   return useQuery({
     queryKey: ["rows", query, rangeSeconds, limit],
     queryFn: ({ signal }) => {
       const end = Math.floor(Date.now() / 1000);
-      return api.rows(query, end - rangeSeconds, end, limit, signal);
+      return api.rows(query, end - rangeSeconds, end, limit, signal, scope);
     },
     refetchInterval: REFRESH,
     placeholderData: (prev) => prev,
@@ -216,13 +218,14 @@ export function LogTable({ panel, query, rangeSeconds }: Props) {
 export function LogBars({ panel, query, rangeSeconds }: Props) {
   const theme = useContext(ThemeContext);
   const size = bucket(rangeSeconds);
+  const scope = usePanelScope();
   const q = useQuery({
     queryKey: ["bars", query, rangeSeconds],
     queryFn: async ({ signal }) => {
       const end = Math.floor(Date.now() / 1000);
       // The first bar is cut short by the range, so that the total is the range's.
       const first = Math.floor((end - rangeSeconds) / size) * size;
-      const counts = new Map((await api.hits(query, end - rangeSeconds, end, size, signal)).map((h) => [h.t, h.n]));
+      const counts = new Map((await api.hits(query, end - rangeSeconds, end, size, signal, scope)).map((h) => [h.t, h.n]));
       const starts = Array.from({ length: Math.floor((end - first) / size) + 1 }, (_, i) => first + i * size);
       return { starts, values: starts.map((t) => counts.get(t) ?? 0) };
     },
