@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, Copy, TriangleAlert } from "lucide-react";
-import { useContext, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Check, Copy, TriangleAlert } from "lucide-react";
+import { useContext, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api, type Column, type LogEntry, type Panel as PanelSpec } from "../lib/api";
 import { countryName } from "../lib/countries";
 import { agoWords, fillLink, formatValue } from "../lib/format";
 import { useKeep } from "../lib/hooks";
+import { nextSort, numeric, sortRows, type Sort } from "../lib/tables";
 import { bucket, perBucket, RANGES, lastWords } from "../lib/time";
 import { Empty, Problem } from "./Panel";
 import { ThemeContext } from "./theme";
@@ -49,8 +50,7 @@ function useCountries(columns: Column[], rows: LogEntry[]): Record<string, strin
   return q.error ? {} : q.data;
 }
 
-const TEXT = new Set(["", "text", "time", "country", "badge"]);
-const isNumber = (c: Column) => !TEXT.has(c.format ?? "");
+const isNumber = numeric;
 
 function tone(c: Column, v: string | undefined) {
   const n = Number(v);
@@ -140,6 +140,13 @@ export function LogTable({ panel, query, rangeSeconds }: Props) {
   const columns = panel.columns ?? [];
   const q = useRows(query, rangeSeconds, ROWS);
   const countries = useCountries(columns, q.data ?? []);
+  // Rows come in the query's order until a heading is clicked.
+  const [sort, setSort] = useState<Sort | null>(null);
+  const rows = useMemo(() => {
+    const c = sort && columns[sort.column];
+    if (!q.data || !c) return q.data ?? [];
+    return sortRows(q.data, c, sort.dir, countries ? (v) => countryName(countries[v] ?? "") : undefined);
+  }, [q.data, sort, columns, countries]);
   if (q.error) return <Problem error={q.error} />;
   if (!q.data) return <div className="h-24 animate-pulse rounded-lg bg-panel-2" />;
   if (!q.data.length) return <Empty text={panel.empty} />;
@@ -159,15 +166,32 @@ export function LogTable({ panel, query, rangeSeconds }: Props) {
         <thead className="sticky top-0 z-[1] bg-panel max-md:sr-only">
           <tr className="border-b border-line text-left text-xs text-muted">
             {columns.map((c, i) => (
-              <th key={i} scope="col" className={`py-1.5 pr-4 font-medium last:pr-0 ${isNumber(c) ? "text-right" : ""}`}>
-                {c.title}
+              <th
+                key={i}
+                scope="col"
+                aria-sort={sort?.column === i ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
+                className={`py-1.5 pr-4 font-medium last:pr-0 ${isNumber(c) ? "text-right" : ""}`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setSort(nextSort(sort, i, c))}
+                  title={sort?.column === i ? "Click to sort the other way, or back to the query's order" : `Sort by ${c.title.toLowerCase()}`}
+                  className={`group/sort inline-flex items-center gap-0.5 rounded hover:text-fg ${sort?.column === i ? "text-fg" : ""}`}
+                >
+                  {c.title}
+                  {sort?.column === i ? (
+                    sort.dir === "asc" ? <ArrowUp className="size-3" aria-hidden /> : <ArrowDown className="size-3" aria-hidden />
+                  ) : (
+                    <ArrowDown className="size-3 opacity-0 group-hover/sort:opacity-40" aria-hidden />
+                  )}
+                </button>
                 {c.copy && <CopyIcon label={`Copy every ${c.title.toLowerCase()}`} text={[...new Set(q.data.map((r) => r[c.field]).filter(Boolean))].join("\n")} />}
               </th>
             ))}
           </tr>
         </thead>
         <tbody className="max-md:block">
-          {q.data.map((row, i) => (
+          {rows.map((row, i) => (
             <tr key={i} className="border-b border-line last:border-0 hover:bg-panel-2/70 max-md:flex max-md:flex-wrap max-md:gap-x-4 max-md:gap-y-0.5 max-md:py-2.5">
               {columns.map((c, n) => (
                 <td
