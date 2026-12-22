@@ -223,10 +223,14 @@ pointing at a line shows why.
           note: purpose     # optional: a line about the group
           label: endpoints  # optional: what links the two
           weight: share     # optional: 0 to 1, how thick the line is
+          total: members    # optional: how many the whole group has; shows "+ N earlier" past those drawn
           countries: false  # true when the ends are IP addresses, to name their countries
 ```
 
-It reads at most 2,000 links, the most linked groups first, and draws up to 24 dots in each.
+It reads at most 2,000 links. A group of up to 24 is drawn as a ring with its lines; a bigger one as
+dots bunched by country or network, with a filter, and pointing at a dot lights up the ones it is
+linked to. When `total` says a group has more than the links in the time range reach, its count says
+how many more.
 
 ## Summary panels
 

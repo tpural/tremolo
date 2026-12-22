@@ -60,6 +60,17 @@ export function ClusterView(props: Props) {
   return props.cluster.nodes.length > SHOWN ? <DotCloud {...props} /> : <RingView {...props} />;
 }
 
+/** Count says how many are shown, and how many more the group has outside the time range. */
+function Count({ cluster }: { cluster: Cluster }) {
+  const more = cluster.total - cluster.nodes.length;
+  return (
+    <span className="text-xs text-muted tabular-nums">
+      {cluster.nodes.length.toLocaleString()}
+      {more > 0 && <span title="In this group but not seen in the time range"> + {more.toLocaleString()} earlier</span>}
+    </span>
+  );
+}
+
 function RingView({ cluster, link, places, countries }: Props) {
   const keep = useKeep();
   const [focus, setFocus] = useState<Focus>(null);
@@ -86,7 +97,7 @@ function RingView({ cluster, link, places, countries }: Props) {
   return (
     <figure className={`flex min-w-0 flex-col items-center ${nodes.length > WIDE ? "col-span-full" : ""}`} onPointerLeave={() => setFocus(null)}>
       <figcaption className="text-center">
-        <span className="font-semibold">{cluster.name}</span> <span className="text-xs text-muted tabular-nums">{cluster.nodes.length}</span>
+        <span className="font-semibold">{cluster.name}</span> <Count cluster={cluster} />
       </figcaption>
       <div className="flex w-full flex-1 items-center justify-center py-2">
         <svg
@@ -188,14 +199,15 @@ function DotCloud({ cluster, link, places, countries }: Props) {
     const mine = cluster.links.filter((l) => l.from === focus || l.to === focus);
     const why = [...new Set(mine.map((l) => l.label).filter(Boolean))];
     const where = [place(focus), networkOf(focus)].filter(Boolean).join(", ");
-    detail = `${focus}${where ? ` (${where})` : ""} is linked to ${mine.length} ${mine.length === 1 ? "other" : "others"}${why.length === 1 ? `: ${why[0]}` : ""}`;
+    // A big group's lines are only enough to hold it together, so say what it shares, not how many lines.
+    detail = `${focus}${where ? ` (${where})` : ""}${why.length ? `: ${why.join(" · ")}` : ""}`;
   }
 
   return (
     <figure className="col-span-full flex min-w-0 flex-col gap-3" onPointerLeave={() => setFocus(null)}>
       <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span>
-          <span className="font-semibold">{cluster.name}</span> <span className="text-xs text-muted tabular-nums">{cluster.nodes.length}</span>
+          <span className="font-semibold">{cluster.name}</span> <Count cluster={cluster} />
         </span>
         <input
           type="search"

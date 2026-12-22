@@ -11,6 +11,8 @@ export interface GraphLink {
 export interface Cluster {
   name: string;
   note: string;
+  /** How many things the whole group has; more than nodes.length when only some are shown. */
+  total: number;
   /** Every thing in it, from the most linked one along its links. */
   nodes: string[];
   links: GraphLink[];
@@ -18,12 +20,14 @@ export interface Cluster {
 
 /** clusters sorts log lines, each a link between two things, into their groups, the biggest first. */
 export function clusters(rows: LogEntry[], f: GraphFields): Cluster[] {
-  const groups = new Map<string, { note: string; links: Map<string, GraphLink> }>();
+  const groups = new Map<string, { note: string; total: number; links: Map<string, GraphLink> }>();
   for (const r of rows) {
     const [from, to, name] = [r[f.from], r[f.to], r[f.group]];
     if (!from || !to || !name || from === to) continue;
     let g = groups.get(name);
-    if (!g) groups.set(name, (g = { note: (f.note && r[f.note]) || "", links: new Map() }));
+    if (!g) groups.set(name, (g = { note: (f.note && r[f.note]) || "", total: 0, links: new Map() }));
+    const total = f.total ? Number(r[f.total]) : 0;
+    if (Number.isFinite(total)) g.total = Math.max(g.total, total);
     // Either way round it's the same link. The first line wins.
     const key = JSON.stringify([from, to].sort());
     if (g.links.has(key)) continue;
@@ -31,11 +35,12 @@ export function clusters(rows: LogEntry[], f: GraphFields): Cluster[] {
     g.links.set(key, { from, to, label: (f.label && r[f.label]) || "", weight: Number.isFinite(weight) ? Math.min(1, Math.max(0, weight)) : 0 });
   }
   return [...groups]
-    .map(([name, { note, links }]) => {
+    .map(([name, { note, total, links }]) => {
       const list = [...links.values()];
       const degree = new Map<string, number>();
       for (const l of list) for (const n of [l.from, l.to]) degree.set(n, (degree.get(n) ?? 0) + 1);
-      return { name, note, nodes: walk(list, degree), links: list };
+      const nodes = walk(list, degree);
+      return { name, note, total: Math.max(total, nodes.length), nodes, links: list };
     })
     .sort((a, b) => b.nodes.length - a.nodes.length || a.name.localeCompare(b.name));
 }
