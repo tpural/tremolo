@@ -120,6 +120,12 @@ export function Palette({ items, onClose, extra }: { items: JumpItem[]; onClose:
           );
         })}
       </ul>
+      <p className="hidden gap-4 border-t border-line px-3 py-2 text-[11px] text-muted sm:flex">
+        <span>↑↓ move</span>
+        <span>Enter open</span>
+        <span>Esc close</span>
+        <span className="ml-auto">On the Logs page, / jumps to search</span>
+      </p>
     </dialog>
   );
 }

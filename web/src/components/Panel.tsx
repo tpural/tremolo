@@ -56,7 +56,22 @@ function Framed({
   const [held, setHeld] = useState(0);
   useEffect(() => {
     if (!expanded) return;
-    const close = (e: KeyboardEvent) => e.key === "Escape" && setExpanded(false);
+    const close = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExpanded(false);
+      // Tab goes round the panel's own controls, not the page hidden behind it.
+      if (e.key !== "Tab" || !box.current) return;
+      const all = [...box.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex='-1'])")];
+      if (!all.length) return;
+      const [first, last] = [all[0], all[all.length - 1]];
+      const inside = box.current.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener("keydown", close);
     const html = document.documentElement;
     const before = html.style.overflow;
