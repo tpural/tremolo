@@ -24,6 +24,7 @@ import { ActivityPage, UsersPage } from "./pages/UsersPage";
 import { AgentsPage, InvestigationPage, InvestigationsPage } from "./pages/InvestigationsPage";
 import { LegacyAck } from "./pages/LegacyAck";
 import { isPaused } from "./lib/live";
+import { NotFound } from "./components/ui";
 
 /** OldRule sends links from before Rules had its own page. */
 function OldRule() {
@@ -70,7 +71,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="frontend/:app" element={<FrontendAppPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="users" element={<UsersPage />} />
-              <Route path="*" element={<p className="text-muted">Not found.</p>} />
+              <Route path="*" element={<NotFound />} />
             </Route>
           </Route>
         </Routes>

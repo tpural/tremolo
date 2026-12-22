@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duration, emptyVars, fillLink, formatValue, legend, substitute } from "./format";
+import { anchor, duration, emptyVars, fillLink, formatValue, legend, substitute } from "./format";
 import { parseLogLines } from "./api";
 import { step } from "./time";
 
@@ -161,4 +161,15 @@ describe("dashboard checks and built-in variables", () => {
 it("writes pauses", async () => {
   const { pause } = await import("./format");
   expect([0, 547, 5000, 5300, 69_600, 82_000].map(pause)).toEqual(["+0.0s", "+0.5s", "+5s", "+5.3s", "+1m 10s", "+1m 22s"]);
+});
+
+describe("anchor", () => {
+  it("uses a section's own id", () => {
+    expect(anchor({ id: "health", title: "How it's doing" })).toBe("health");
+  });
+  it("makes one from the title otherwise, kept apart from ids people write", () => {
+    expect(anchor({ title: "Where they come from" })).toBe("s-where-they-come-from");
+    expect(anchor({ title: "Café & <b>bar</b>" })).toBe("s-cafe-b-bar-b");
+    expect(anchor({ title: "???" })).toBe("s-section");
+  });
 });

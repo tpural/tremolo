@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { api, type LogEntry, type Panel as PanelSpec } from "../lib/api";
@@ -140,11 +140,23 @@ function Framed({
   );
 }
 
+/** Problem says why a panel has nothing to show, with a way to try again. */
 export function Problem({ error }: { error: unknown }) {
+  const client = useQueryClient();
   return (
-    <p className="py-6 text-center text-xs text-bad">
-      {error instanceof Error ? error.message : String(error)} <Narrower error={error} />
-    </p>
+    <div role="alert" className="flex flex-col items-center gap-1.5 py-6 text-center text-xs">
+      <p className="max-w-prose break-words text-bad">
+        {error instanceof Error ? error.message : String(error)} <Narrower error={error} />
+      </p>
+      <button
+        type="button"
+        // Every failed query on the page, so one click mends a dashboard that lost its connection.
+        onClick={() => client.refetchQueries({ type: "active", predicate: (q) => q.state.status === "error" })}
+        className="rounded-md px-2 py-0.5 text-muted underline-offset-2 hover:bg-panel-2 hover:text-fg hover:underline"
+      >
+        Try again
+      </button>
+    </div>
   );
 }
 

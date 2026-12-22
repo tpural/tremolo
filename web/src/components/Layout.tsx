@@ -36,7 +36,7 @@ import { LONG, RANGES, usesRange } from "../lib/time";
 import { Palette, SHORTCUT, usePaletteKey } from "./Palette";
 import { Refresh } from "./Refresh";
 import { ThemeContext } from "./theme";
-import { btn, field, fieldSm, seg } from "./ui";
+import { btn, field, fieldSm, NotFound, seg } from "./ui";
 
 function navClass({ isActive }: { isActive: boolean }) {
   return `flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${isActive ? "bg-panel-2 text-fg font-medium" : "text-muted hover:text-fg"}`;
@@ -369,6 +369,9 @@ function App() {
             </div>
             {dashboardList}
             {configure}
+            <button type="button" onClick={() => theme.choose(nextTheme)} className={`${navClass({ isActive: false })} sm:hidden`}>
+              <ThemeIcon className="size-4" /> Theme: {theme.theme}
+            </button>
             {bottom}
           </div>
         )}
@@ -378,7 +381,7 @@ function App() {
             className="sticky top-0 z-20 flex flex-col gap-2 border-b border-line bg-bg/85 px-4 py-2 backdrop-blur md:flex-row md:items-center md:px-6"
           >
             <div className="flex items-center gap-2 md:contents">
-              <span className="flex items-center gap-1.5 font-semibold md:hidden">
+              <span className="flex shrink-0 items-center gap-1.5 font-semibold md:hidden">
                 <img src="/loon-calling.png" alt="" className="h-5" /> tremolo
               </span>
               <button
@@ -434,7 +437,7 @@ function App() {
                 <button
                   type="button"
                   onClick={() => theme.choose(nextTheme)}
-                  className={`${btn.base} ${btn.secondary} ${btn.icon}`}
+                  className={`${btn.base} ${btn.secondary} ${btn.icon} max-sm:hidden`}
                   title={`Theme: ${theme.theme}`}
                   aria-label={`Theme: ${theme.theme}`}
                 >
@@ -462,7 +465,7 @@ function App() {
             {pageFor(me.data?.role, loc.pathname) ? (
               <Outlet />
             ) : (
-              <p className="text-muted">{guest ? "This page isn't part of the guest view." : "This page needs the editor role."}</p>
+              <NotFound>{guest ? "This page isn't part of the guest view." : "This page needs the editor role."}</NotFound>
             )}
           </main>
         </div>

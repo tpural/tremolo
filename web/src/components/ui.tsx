@@ -119,6 +119,22 @@ export function EmptyState({ children, action, compact }: { children: ReactNode;
   );
 }
 
+/** NotFound is a page that isn't there, or isn't for this person, with a way back to the start. */
+export function NotFound({ children = "There's no page at this address." }: { children?: ReactNode }) {
+  useDocumentTitle("Not found");
+  return (
+    <EmptyState
+      action={
+        <Link to="/" className={button("secondary", "sm")}>
+          Go to Hosts
+        </Link>
+      }
+    >
+      {children}
+    </EmptyState>
+  );
+}
+
 /** message is an error's text, without the "Error: " String() adds. */
 export function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);

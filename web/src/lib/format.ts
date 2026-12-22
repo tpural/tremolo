@@ -132,3 +132,14 @@ export function outOfBounds(v: number, check: { below?: number; above?: number }
 export function emptyVars(query: string, vars: Record<string, string>): string[] {
   return Object.keys(vars).filter((k) => vars[k] === "" && new RegExp(`\\$${k}(?!\\w)`).test(query));
 }
+
+/** anchor is a section's place in the page address: its id, or its title as words joined by dashes. */
+export function anchor(section: { id?: string; title: string }): string {
+  if (section.id) return section.id;
+  const slug = section.title
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `s-${slug || "section"}`;
+}
