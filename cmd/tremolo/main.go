@@ -357,6 +357,8 @@ func run(ctx context.Context, args []string) error {
 		Users:       dir,
 		DB:          db,
 		Transport:   transport, Version: version, Log: log,
+		// Live panels' streams end on shutdown, rather than holding it up.
+		Done: ctx.Done(),
 		Limits: api.Limits{
 			MaxRange: *queryRange, MaxPoints: api.DefaultLimits.MaxPoints, MaxLogRows: *queryRows,
 			Timeout: *queryTimeout, Concurrent: *queryConcurrent,

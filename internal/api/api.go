@@ -83,6 +83,11 @@ type Options struct {
 	// Zero values take DefaultLimits and AssistantLimits.
 	Limits          Limits
 	AssistantLimits Limits
+	// Live bounds live panels' streams; zero values take DefaultLiveLimits.
+	Live LiveLimits
+	// Done, when closed, ends every live stream, so shutting down needn't
+	// wait for browsers to leave. Nil never ends them.
+	Done <-chan struct{}
 }
 
 // metricsPaths and logsPaths are the only upstream endpoints reachable, all read-only.
@@ -165,6 +170,7 @@ func New(opts Options) http.Handler {
 	}
 	geoRoutes(mux, opts)
 	summaryRoutes(mux, opts)
+	liveRoutes(mux, opts, newLive(opts))
 	if opts.Frontend != nil {
 		frontendRoutes(mux, opts)
 	}

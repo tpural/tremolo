@@ -89,7 +89,9 @@ var policy = map[string]string{
 
 	"GET /api/dashboards":      users.ReadDashboards,
 	"GET /api/dashboards/{id}": users.ReadDashboards,
-	"GET /api/storage":         users.ReadStorage,
+	// A live panel reads logs, narrowed to what the token may read of them.
+	"GET /api/dashboards/{id}/live/{panel}": logsRead,
+	"GET /api/storage":                      users.ReadStorage,
 
 	"GET /api/agents":                               users.Investigate,
 	"GET /api/investigations":                       users.Investigate,
