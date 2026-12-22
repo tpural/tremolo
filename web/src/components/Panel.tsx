@@ -10,6 +10,7 @@ import { Narrower } from "./ui";
 import { LogBars, LogStats, LogTable } from "./LogPanels";
 import { GraphPanel } from "./GraphPanel";
 import { LogList } from "./LogList";
+import { LivePanel } from "./LivePanel";
 import { SummaryPanel } from "./SummaryPanel";
 import { StatusPanel } from "./StatusPanel";
 import { TerminalView } from "./TerminalView";
@@ -139,6 +140,7 @@ function Framed({
               {!fromLogs && panel.type === "stat" && <StatPanel panel={panel} query={query} />}
               {!fromLogs && panel.type === "table" && <TablePanel panel={panel} query={query} />}
               {panel.type === "logs" && <LogsPanel query={query} rangeSeconds={rangeSeconds} link={panel.link} empty={panel.empty} />}
+              {panel.type === "live" && <LivePanel dashboard={dashboard} panel={panel} vars={vars} />}
               {panel.type === "summary" && <SummaryPanel dashboard={dashboard} title={panel.title} vars={vars} rangeSeconds={rangeSeconds} />}
               {panel.type === "countries" && (
                 <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-panel-2" />}>

@@ -436,9 +436,24 @@ export interface GraphFields {
   countries?: boolean;
 }
 
+/** How a live panel reads its log lines as they arrive. */
+export interface LiveFields {
+  /** The field that ties lines into one connection. */
+  key: string;
+  type?: string;
+  start?: string;
+  end?: string;
+  idle?: string;
+  window?: string;
+  /** Shown for each connection: the newest value of each field. */
+  columns?: Column[];
+  /** The fields each feed line shows (default _msg). */
+  feed?: string[];
+}
+
 export interface Panel {
   title: string;
-  type: "timeseries" | "stat" | "table" | "logs" | "terminal" | "countries" | "graph" | "summary" | "status";
+  type: "timeseries" | "stat" | "table" | "logs" | "terminal" | "countries" | "graph" | "summary" | "status" | "live";
   /** A line of text under the title. */
   help?: string;
   /** Shown instead of "No data". */
@@ -451,6 +466,7 @@ export interface Panel {
   field?: string;
   terminal?: TerminalFields;
   graph?: GraphFields;
+  live?: LiveFields;
   /** Logs panels: an "open" link per line, e.g. "?session={session}". */
   link?: string;
   query: string;
