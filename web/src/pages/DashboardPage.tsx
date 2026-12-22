@@ -64,6 +64,7 @@ export function DashboardPage() {
         {detail && subject ? (
           <PageHeader
             title={<span className="break-all">{subject}</span>}
+            docTitle={`${subject} · ${dash.data.title}`}
             mono
             sub={detail.help}
             back={{ to: others.size ? `?${others}` : `/d/${id}`, label: detail.back ?? dash.data.title }}

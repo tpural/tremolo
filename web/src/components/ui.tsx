@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { withRange } from "../lib/time";
 
@@ -52,21 +52,36 @@ export const badgeTone = {
 export const pill = "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs";
 export const skeleton = "animate-pulse rounded-lg bg-panel-2";
 
-/** PageHeader is a page's title, a line about it, an optional way back, and its actions. */
+/** useDocumentTitle names the browser tab after the page, e.g. "Logs · tremolo", while it's open. */
+export function useDocumentTitle(title: string | undefined) {
+  useEffect(() => {
+    if (!title) return;
+    document.title = `${title} · tremolo`;
+    return () => {
+      document.title = "tremolo";
+    };
+  }, [title]);
+}
+
+/** PageHeader is a page's title, a line about it, an optional way back, and its actions. It names the browser tab too. */
 export function PageHeader({
   title,
   sub,
   back,
   actions,
   mono,
+  docTitle,
 }: {
   title: ReactNode;
   sub?: ReactNode;
   back?: { to: string; label: string };
   actions?: ReactNode;
   mono?: boolean;
+  /** The tab's name when title isn't plain text. */
+  docTitle?: string;
 }) {
   const [params] = useSearchParams();
+  useDocumentTitle(docTitle ?? (typeof title === "string" ? title : undefined));
   return (
     <div className="space-y-1">
       {back && (
