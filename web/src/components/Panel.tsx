@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useContext } from "react";
+import { Maximize2, Minimize2 } from "lucide-react";
+import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { api, type LogEntry, type Panel as PanelSpec } from "../lib/api";
 import { builtins, emptyVars, fillLink, formatValue, legend, substitute } from "../lib/format";
 import { useKeep } from "../lib/hooks";
 import { step } from "../lib/time";
-import { ThemeContext } from "./theme";
+import { ExpandedContext, ThemeContext } from "./theme";
 import { Narrower } from "./ui";
 import { LogBars, LogStats, LogTable } from "./LogPanels";
 import { GraphPanel } from "./GraphPanel";
@@ -33,41 +34,109 @@ export function Panel({ dashboard = "", panel, vars, rangeSeconds }: Props) {
   const missing = emptyVars(panel.query, vars);
   const span = { gridColumn: `span ${panel.width} / span ${panel.width}` };
   if (panel.type === "status") return <StatusPanel panel={panel} vars={vars} rangeSeconds={rangeSeconds} style={span} />;
+  return <Framed dashboard={dashboard} panel={panel} vars={vars} rangeSeconds={rangeSeconds} query={query} missing={missing} span={span} />;
+}
+
+/** Framed is a panel's box: its title, a line of help, a button to fill the screen with it, and what it shows. */
+function Framed({
+  dashboard = "",
+  panel,
+  vars,
+  rangeSeconds,
+  query,
+  missing,
+  span,
+}: Props & { query: string; missing: string[]; span: React.CSSProperties }) {
   const fromLogs = panel.source === "logs";
   const props = { panel, query, rangeSeconds };
+  const [expanded, setExpanded] = useState(false);
+  const box = useRef<HTMLElement>(null);
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  // Its place in the grid keeps its height while it's open, so the page doesn't jump.
+  const [held, setHeld] = useState(0);
+  useEffect(() => {
+    if (!expanded) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setExpanded(false);
+    window.addEventListener("keydown", close);
+    const html = document.documentElement;
+    const before = html.style.overflow;
+    html.style.overflow = "hidden";
+    toggleButton.current?.focus();
+    return () => {
+      window.removeEventListener("keydown", close);
+      html.style.overflow = before;
+    };
+  }, [expanded]);
+  const flip = () => {
+    if (!expanded) setHeld(box.current?.offsetHeight ?? 0);
+    setExpanded(!expanded);
+    // Back on the page, keyboard focus stays on the same button.
+    if (expanded) requestAnimationFrame(() => toggleButton.current?.focus());
+  };
+  const Icon = expanded ? Minimize2 : Maximize2;
   return (
-    <section
-      className="flex min-w-0 flex-col rounded-xl border border-line bg-panel p-4"
-      style={span}
-    >
-      {panel.title && (
-        <h3 className={`${panel.help ? "" : "mb-2"} truncate text-sm font-medium text-muted`} title={query}>
-          {panel.title}
-        </h3>
-      )}
-      {panel.help && <p className="mb-2 text-xs text-muted">{panel.help}</p>}
-      {missing.length > 0 ? (
-        <p className="py-10 text-center text-xs text-muted">Pick a {missing.join(" and ")} above, or open one from a list on this page.</p>
-      ) : (
+    <>
+      {expanded && (
         <>
-          {fromLogs && panel.type === "timeseries" && <LogBars {...props} />}
-          {fromLogs && panel.type === "stat" && <LogStats {...props} />}
-          {fromLogs && panel.type === "table" && <LogTable {...props} />}
-          {!fromLogs && panel.type === "timeseries" && <TimeSeriesPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
-          {!fromLogs && panel.type === "stat" && <StatPanel panel={panel} query={query} />}
-          {!fromLogs && panel.type === "table" && <TablePanel panel={panel} query={query} />}
-          {panel.type === "logs" && <LogsPanel query={query} rangeSeconds={rangeSeconds} link={panel.link} empty={panel.empty} />}
-          {panel.type === "summary" && <SummaryPanel dashboard={dashboard} title={panel.title} vars={vars} rangeSeconds={rangeSeconds} />}
-          {panel.type === "countries" && (
-            <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-panel-2" />}>
-              <CountriesPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />
-            </Suspense>
-          )}
-          {panel.type === "graph" && <GraphPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
-          {panel.type === "terminal" && <TerminalPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
+          <section aria-hidden style={{ ...span, height: held }} />
+          <div className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]" onClick={() => setExpanded(false)} />
         </>
       )}
-    </section>
+      <section
+        ref={box}
+        className={`group/panel flex min-w-0 flex-col rounded-xl border border-line bg-panel p-4 ${
+          expanded ? "panel-expanded fixed inset-2 z-50 overflow-auto shadow-2xl md:inset-6 md:p-6" : ""
+        }`}
+        style={expanded ? undefined : span}
+        role={expanded ? "dialog" : undefined}
+        aria-modal={expanded || undefined}
+        aria-label={expanded ? panel.title || "Panel" : undefined}
+      >
+        {panel.title && (
+          <div className={`flex items-start gap-2 ${panel.help ? "" : "mb-2"}`}>
+            <h3 className={`min-w-0 flex-1 truncate font-medium text-fg ${expanded ? "text-base" : "text-sm"}`} title={query}>
+              {panel.title}
+            </h3>
+            <button
+              ref={toggleButton}
+              type="button"
+              onClick={flip}
+              className={`-my-1 -mr-1 grid size-6 shrink-0 place-items-center rounded-md text-muted hover:bg-panel-2 hover:text-fg ${
+                expanded ? "" : "opacity-0 group-hover/panel:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+              }`}
+              aria-label={expanded ? "Back to the dashboard" : `Fill the screen with ${panel.title || "this panel"}`}
+              title={expanded ? "Back (Esc)" : "Fill the screen"}
+            >
+              <Icon className="size-3.5" />
+            </button>
+          </div>
+        )}
+        {panel.help && <p className="mb-2 text-xs text-muted">{panel.help}</p>}
+        <ExpandedContext.Provider value={expanded}>
+          {missing.length > 0 ? (
+            <p className="py-10 text-center text-xs text-muted">Pick a {missing.join(" and ")} above, or open one from a list on this page.</p>
+          ) : (
+            <>
+              {fromLogs && panel.type === "timeseries" && <LogBars {...props} />}
+              {fromLogs && panel.type === "stat" && <LogStats {...props} />}
+              {fromLogs && panel.type === "table" && <LogTable {...props} />}
+              {!fromLogs && panel.type === "timeseries" && <TimeSeriesPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
+              {!fromLogs && panel.type === "stat" && <StatPanel panel={panel} query={query} />}
+              {!fromLogs && panel.type === "table" && <TablePanel panel={panel} query={query} />}
+              {panel.type === "logs" && <LogsPanel query={query} rangeSeconds={rangeSeconds} link={panel.link} empty={panel.empty} />}
+              {panel.type === "summary" && <SummaryPanel dashboard={dashboard} title={panel.title} vars={vars} rangeSeconds={rangeSeconds} />}
+              {panel.type === "countries" && (
+                <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-panel-2" />}>
+                  <CountriesPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />
+                </Suspense>
+              )}
+              {panel.type === "graph" && <GraphPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
+              {panel.type === "terminal" && <TerminalPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
+            </>
+          )}
+        </ExpandedContext.Provider>
+      </section>
+    </>
   );
 }
 
@@ -156,14 +225,14 @@ function TablePanel({ panel, query }: { panel: PanelSpec; query: string }) {
   if (!q.data.length) return <Empty text={panel.empty} />;
   const rows = [...q.data].sort((a, b) => Number(b.value[1]) - Number(a.value[1]));
   return (
-    <div className="max-h-80 overflow-auto">
+    <div className="max-h-80 overflow-auto" data-grow>
       <table className="w-full text-sm">
         <tbody>
           {rows.map((s, i) => {
             const v = Number(s.value[1]);
             return (
               <tr key={i} className="border-b border-line last:border-0">
-                <td className="max-w-0 truncate py-1.5 pr-3" title={legend(panel.legend, s.metric)}>
+                <td className="w-full max-w-0 truncate py-1.5 pr-3" title={legend(panel.legend, s.metric)}>
                   {legend(panel.legend, s.metric)}
                 </td>
                 <td className={`py-1.5 text-right font-mono tabular-nums ${statColor(v, panel)}`}>{formatValue(v, panel.unit)}</td>

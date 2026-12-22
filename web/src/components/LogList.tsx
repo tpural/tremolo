@@ -227,7 +227,7 @@ export function LogList({
   // Show the date only when the lines span more than one day.
   const days = new Set(entries.map((e) => (e._time ?? "").slice(0, 10)));
   return (
-    <div className="overflow-auto font-mono text-xs leading-5" style={{ maxHeight }}>
+    <div className="overflow-auto font-mono text-xs leading-5" style={{ maxHeight }} data-grow>
       {entries.map((e, i) => {
         const k = rowKey(e, i);
         return (

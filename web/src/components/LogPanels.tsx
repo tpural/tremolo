@@ -154,9 +154,9 @@ export function LogTable({ panel, query, rangeSeconds }: Props) {
     );
   };
   return (
-    <div className="max-h-[32rem] overflow-auto">
+    <div className="max-h-[32rem] overflow-auto" data-grow>
       <table className="w-full text-sm max-md:block">
-        <thead className="max-md:sr-only">
+        <thead className="sticky top-0 z-[1] bg-panel max-md:sr-only">
           <tr className="border-b border-line text-left text-xs text-muted">
             {columns.map((c, i) => (
               <th key={i} scope="col" className={`py-1.5 pr-4 font-medium last:pr-0 ${isNumber(c) ? "text-right" : ""}`}>

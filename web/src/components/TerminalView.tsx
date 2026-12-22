@@ -97,6 +97,7 @@ export function TerminalView({
     <div
       className="overflow-auto rounded-lg border border-line bg-panel-2 p-3 font-mono text-xs leading-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       style={{ maxHeight }}
+      data-grow
       role="log"
       aria-label={label}
       tabIndex={0}
