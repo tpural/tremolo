@@ -54,7 +54,9 @@ type feed struct {
 	subs    map[*Sub]struct{}
 	linger  *time.Timer
 	stopped bool
-	status  string
+	// opened is when the current tail began answering, until it's called live.
+	opened time.Time
+	status string
 
 	conns map[string]*Conn
 	// ended are connections whose end line was seen, so later lines don't
@@ -191,6 +193,15 @@ func (f *feed) flush(now time.Time) {
 	for k, c := range f.conns {
 		if now.Sub(c.Last) > f.src.Idle {
 			f.drop(k)
+		}
+	}
+	if !f.opened.IsZero() && now.Sub(f.opened) >= f.hub.lim.Flush {
+		f.opened = time.Time{}
+		if f.status != "live" {
+			f.status = "live"
+			if !f.reset {
+				f.send(frame("status", map[string]string{"status": "live"}))
+			}
 		}
 	}
 	switch {
@@ -392,6 +403,9 @@ func (f *feed) fetch(ctx context.Context) {
 			backoff = time.Second
 		}
 		f.hub.log.Warn("live: upstream", "err", err)
+		f.mu.Lock()
+		f.opened = time.Time{}
+		f.mu.Unlock()
 		f.setStatus("reconnecting")
 		wait := backoff/2 + rand.N(backoff/2+1)
 		backoff = min(2*backoff, 30*time.Second)
@@ -464,7 +478,10 @@ func (f *feed) tail(ctx context.Context) error {
 		return err
 	}
 	defer res.Body.Close()
-	f.setStatus("live")
+	// It's live once the lines of the window, which come first, are in.
+	f.mu.Lock()
+	f.opened = time.Now()
+	f.mu.Unlock()
 	return f.read(res.Body)
 }
 

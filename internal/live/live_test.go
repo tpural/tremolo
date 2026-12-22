@@ -374,7 +374,7 @@ func TestBusyFeedDropsLinesButKeepsConnections(t *testing.T) {
 	h := newHub(t, logs, Limits{Flush: time.Hour, Linger: time.Hour, LinesPerFlush: 2})
 	s, _ := h.Subscribe(sessions)
 	defer s.Close()
-	until(t, s, "status", func(v map[string]string) bool { return v["status"] == "live" })
+	waitFor(t, func() bool { return logs.open.Load() == 1 })
 	now := time.Now()
 	for i := range 5 {
 		logs.lines <- row(now.Add(time.Duration(i)), "session", fmt.Sprint("k", i), "type", "command")
