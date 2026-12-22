@@ -72,7 +72,7 @@ type Panel struct {
 	Help string `json:"help,omitempty"`
 	// Empty is shown instead of "No data" when a query finds nothing.
 	Empty string `json:"empty,omitempty"`
-	// Type is timeseries, stat, table, logs, terminal, countries, graph, summary or status.
+	// Type is timeseries, stat, table, logs, terminal, countries, graph, summary, status or live.
 	Type string `json:"type"`
 	// Query is MetricsQL (PromQL) for metric panels and LogsQL for logs, terminal, countries, graph and summary panels.
 	Query string `json:"query"`
@@ -98,6 +98,8 @@ type Panel struct {
 	Terminal *TerminalFields `json:"terminal,omitempty"`
 	// Graph names the log fields a graph panel draws.
 	Graph *GraphFields `json:"graph,omitempty"`
+	// Live says how a live panel reads its log lines as they arrive.
+	Live *LiveFields `json:"live,omitempty"`
 	// Prompt, on a summary panel, says what the reader wants to know from the
 	// lines. It's only sent to the AI model.
 	Prompt string `json:"prompt,omitempty"`
@@ -179,7 +181,7 @@ type Check struct {
 }
 
 var (
-	panelTypes = []string{"timeseries", "stat", "table", "logs", "terminal", "countries", "graph", "summary", "status"}
+	panelTypes = []string{"timeseries", "stat", "table", "logs", "terminal", "countries", "graph", "summary", "status", "live"}
 	sources    = []string{"", "metrics", "logs"}
 	formats    = []string{"", "text", "time", "country", "badge", "short", "percent", "percentunit", "bytes", "bytes/s", "seconds", "ms", "celsius"}
 	// ranges are the ones the page's picker offers.
@@ -278,6 +280,7 @@ func Parse(b []byte) (Dashboard, error) {
 		}
 		errs = append(errs, checkPage(&d.Detail.Panels, d.Detail.Sections)...)
 	}
+	errs = append(errs, checkLiveTitles(d)...)
 	seen := map[string]bool{}
 	for p := range d.summaries() {
 		if seen[p.Title] {
@@ -373,6 +376,7 @@ func checkPanel(p *Panel) []error {
 		errs = append(errs, fmt.Errorf("panel %q: terminal is only for terminal panels", p.Title))
 	}
 	errs = append(errs, checkGraph(p)...)
+	errs = append(errs, checkLive(p)...)
 	if (p.Type == "summary") != (strings.TrimSpace(p.Prompt) != "") {
 		errs = append(errs, fmt.Errorf("panel %q: summary panels need a prompt, and only they take one", p.Title))
 	}
@@ -384,8 +388,8 @@ func checkPanel(p *Panel) []error {
 		errs = append(errs, fmt.Errorf("panel %q: field is only for countries panels", p.Title))
 	}
 	if p.Link != "" {
-		if !slices.Contains([]string{"logs", "countries", "graph"}, p.Type) {
-			errs = append(errs, fmt.Errorf("panel %q: link is only for logs, countries and graph panels", p.Title))
+		if !slices.Contains([]string{"logs", "countries", "graph", "live"}, p.Type) {
+			errs = append(errs, fmt.Errorf("panel %q: link is only for logs, countries, graph and live panels", p.Title))
 		} else if !siteLink(p.Link) {
 			errs = append(errs, fmt.Errorf("panel %q: link must start with ? or / (a page of this site)", p.Title))
 		}

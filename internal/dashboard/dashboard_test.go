@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestBuiltinsAreValid(t *testing.T) {
@@ -195,5 +196,64 @@ detail:
 	}
 	if g := d.Detail.Panels[1].Terminal; g.Group != "session" || g.Duration != "ms" || g.Command != "line" {
 		t.Errorf("terminal = %+v", g)
+	}
+}
+
+func TestLivePanels(t *testing.T) {
+	d, err := Parse([]byte(`
+id: a
+title: A
+panels:
+  - title: Now
+    type: live
+    query: 'service.name:=ssh-sensor'
+    link: "?session={session}&from={src_ip}"
+    live:
+      key: session
+      type: type
+      start: session_start
+      end: session_end
+      idle: 15m
+      columns: [{field: src_ip, title: Address, format: country}, {field: user, title: User, link: "/d/users?u={uid}"}]
+      feed: [type, line]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, ok := d.LivePanel("Now")
+	if !ok {
+		t.Fatal("no live panel")
+	}
+	if p.Live.IdleFor() != 15*time.Minute || p.Live.WindowFor() != DefaultLiveWindow {
+		t.Fatalf("idle %v window %v", p.Live.IdleFor(), p.Live.WindowFor())
+	}
+	got := strings.Join(p.LiveFieldNames(), ",")
+	if got != "session,type,src_ip,user,line,uid" {
+		t.Fatalf("fields = %s", got)
+	}
+	if f := (LiveFields{Key: "k"}).FeedFields(); len(f) != 1 || f[0] != "_msg" {
+		t.Fatalf("default feed = %v", f)
+	}
+
+	bad := map[string]string{
+		"need live":            "{title: x, type: live, query: '*'}",
+		"only they take it":    "{title: x, type: logs, query: '*', live: {key: s}}",
+		"key must name":        "{title: x, type: live, query: '*', live: {key: 'a b'}}",
+		"need type":            "{title: x, type: live, query: '*', live: {key: s, end: done}}",
+		"must differ":          "{title: x, type: live, query: '*', live: {key: s, type: t, start: a, end: a}}",
+		"from 1m to 24h":       "{title: x, type: live, query: '*', live: {key: s, window: 48h}}",
+		"duration such as":     "{title: x, type: live, query: '*', live: {key: s, idle: soon}}",
+		"copy is only":         "{title: x, type: live, query: '*', live: {key: s, columns: [{field: a, title: A, copy: true}]}}",
+		"must start with":      "{title: x, type: live, query: '*', live: {key: s, columns: [{field: a, title: A, link: 'https://example.com'}]}}",
+		"isn't a log field":    "{title: x, type: live, query: '*', live: {key: s, feed: ['a b']}}",
+		"two live panels":      "{title: x, type: live, query: '*', live: {key: s}}, {title: x, type: live, query: '*', live: {key: s}}",
+		"needs a title":        "{type: live, query: '*', live: {key: s}}",
+		"link must start with": "{title: x, type: live, query: '*', link: '//evil.example', live: {key: s}}",
+	}
+	for want, panels := range bad {
+		_, err := Parse([]byte("id: a\ntitle: A\npanels: [" + panels + "]"))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v", want, err)
+		}
 	}
 }
