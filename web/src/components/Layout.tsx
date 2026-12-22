@@ -16,6 +16,7 @@ import {
   Monitor,
   Moon,
   ScrollText,
+  Search,
   Server,
   ShieldCheck,
   Sun,
@@ -24,17 +25,21 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, can, type Role } from "../lib/api";
-import { useAlerts, useDashboards, useFrontendApps, useMe, useRange, useRunbookProposals, useTheme, useVersion } from "../lib/hooks";
-import { LONG, RANGES, usesRange } from "../lib/time";
+import { useAlerts, useDashboards, useFrontendApps, useHosts, useMe, useRange, useRunbookProposals, useTheme, useVersion } from "../lib/hooks";
+import { setPaused, isPaused } from "../lib/live";
+import type { JumpItem } from "../lib/palette";
+import { lastWords, LONG, RANGES, usesRange } from "../lib/time";
+import { Palette, SHORTCUT, usePaletteKey } from "./Palette";
+import { Refresh } from "./Refresh";
 import { ThemeContext } from "./theme";
-import { btn, field, fieldSm, seg } from "./ui";
+import { badge as badgeClass, badgeTone, btn, field, fieldSm, NotFound, seg } from "./ui";
 
 function navClass({ isActive }: { isActive: boolean }) {
-  return `flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${isActive ? "bg-panel-2 text-fg font-medium" : "text-muted hover:text-fg"}`;
+  return `flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${isActive ? "bg-panel-2 text-fg font-medium [&>svg]:text-accent" : "text-muted hover:bg-panel-2/60 hover:text-fg"}`;
 }
 
 /** guestPage reports whether a guest may open a page: hosts, logs, traces, agent runs, alerts, investigations, runbooks and dashboards. */
@@ -188,6 +193,60 @@ function App() {
     return () => ro.disconnect();
   }, []);
   useEffect(() => setMore(false), [loc.pathname]);
+  // Guests look but can't change anything, so say so where they'll see it.
+  const readOnly = guest && (
+    <span className={`${badgeClass} ${badgeTone.neutral} normal-case tracking-normal`} title="You can look at everything here, but not change it">
+      Read-only
+    </span>
+  );
+  const [jumping, setJumping] = useState(false);
+  const openJump = useCallback(() => setJumping(true), []);
+  const closeJump = useCallback(() => setJumping(false), []);
+  usePaletteKey(openJump);
+  const hosts = useHosts(jumping);
+  const role = me.data?.role;
+  const jumpItems = useMemo(() => {
+    const v = version.data;
+    const pages: [string, string, boolean, string?][] = [
+      ["Hosts", "/", true, "overview nodes servers"],
+      ["Logs", "/logs", true, "search"],
+      ["Traces", "/traces", Boolean(v?.traces), "spans"],
+      ["Frontend", "/frontend", !guest && (frontend.data?.length ?? 0) > 0, "browser web vitals"],
+      ["Agent runs", "/agents/runs", Boolean(v?.agents && v?.traces), "ai"],
+      ["Alerts", "/alerts", Boolean(v?.alerts) && role !== "viewer", "firing"],
+      ["Silences", "/alerts/silences", Boolean(v?.alerts) && editor, "alerts mute"],
+      ["Alert history", "/alerts/history", Boolean(v?.alerts) && editor, "past resolved"],
+      ["Investigations", "/investigations", Boolean(v?.alerts && v?.agents) && role !== "viewer", "agents"],
+      ["Runbooks", "/runbooks", Boolean(v?.alerts) && role !== "viewer", "docs"],
+      ["Maintenance", "/maintenance", Boolean(v?.alerts) && editor, "calendar"],
+      ["Rules", "/rules", Boolean(v?.alerts) && editor, "alert rules starlark"],
+      ["Notifications", "/notifications", Boolean(v?.alerts) && editor, "channels routing"],
+      ["Agent controls", "/agents", Boolean(v?.alerts && v?.agents) && editor, "pause"],
+      ["Users and teams", "/users", admin, "people roles"],
+      ["Activity", "/activity", admin, "audit log"],
+      ["Storage", "/storage", editor, "disk retention"],
+      ["Profile", "/profile", !guest, "password tokens sessions account"],
+    ];
+    const items: JumpItem[] = pages
+      .filter(([, to, show]) => show && pageFor(role, to))
+      .map(([label, to, , keywords]) => ({ label, to: keep(to), group: "Pages", keywords }));
+    for (const d of dashboards.data ?? []) items.push({ label: d.title, to: keep(`/d/${d.id}`), group: "Dashboards", hint: d.group, keywords: d.description });
+    for (const h of hosts.data ?? []) items.push({ label: h.name, to: keep(`/hosts/${encodeURIComponent(h.name)}`), group: "Hosts", hint: h.state });
+    items.push(
+      { label: isPaused() ? "Resume auto-refresh" : "Pause auto-refresh", group: "Actions", run: () => setPaused(!isPaused()), keywords: "refresh live stop" },
+      { label: `Theme: ${nextTheme}`, group: "Actions", run: () => theme.choose(nextTheme), keywords: "dark light system appearance" },
+    );
+    if (showRange) {
+      for (const r of RANGES) items.push({ label: `Time range: ${r.label}`, group: "Actions", run: () => range.set(r.label), keywords: "last range period" });
+    }
+    return items;
+    // keep, range and theme change with the page; these are what the list depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version.data, role, guest, editor, admin, frontend.data, dashboards.data, hosts.data, nextTheme, showRange, picked, jumping]);
+  const searchLogs = useCallback(
+    (typed: string): JumpItem[] => (typed ? [{ label: `Search logs for “${typed}”`, to: `/logs?q=${encodeURIComponent(typed)}`, group: "Actions" }] : []),
+    [],
+  );
 
   const observe = (
     <>
@@ -281,11 +340,13 @@ function App() {
 
   return (
     <ThemeContext.Provider value={theme.effective}>
+      {jumping && <Palette items={jumpItems} onClose={closeJump} extra={searchLogs} />}
       <div className="flex min-h-dvh">
         <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col gap-4 overflow-y-auto border-r border-line bg-panel px-3 py-4 md:flex">
           <div className="flex items-center gap-2 px-3">
             <img src="/loon-calling.png" alt="" className="h-7" />
             <span className="text-lg font-semibold tracking-tight">tremolo</span>
+            {readOnly}
           </div>
           <Section title="Observe">{observe}</Section>
           {dashboardList}
@@ -315,6 +376,9 @@ function App() {
             </div>
             {dashboardList}
             {configure}
+            <button type="button" onClick={() => theme.choose(nextTheme)} className={`${navClass({ isActive: false })} sm:hidden`}>
+              <ThemeIcon className="size-4" /> Theme: {theme.theme}
+            </button>
             {bottom}
           </div>
         )}
@@ -324,10 +388,21 @@ function App() {
             className="sticky top-0 z-20 flex flex-col gap-2 border-b border-line bg-bg/85 px-4 py-2 backdrop-blur md:flex-row md:items-center md:px-6"
           >
             <div className="flex items-center gap-2 md:contents">
-              <span className="flex items-center gap-1.5 font-semibold md:hidden">
-                <img src="/loon-calling.png" alt="" className="h-5" /> tremolo
+              <span className="flex shrink-0 items-center gap-1.5 font-semibold md:hidden">
+                <img src="/loon-calling.png" alt="" className="h-5" /> tremolo {readOnly}
               </span>
-              <div className="ml-auto flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={openJump}
+                className={`${btn.base} ${btn.secondary} ml-auto gap-2 px-2 font-normal text-muted md:ml-0 md:w-64 md:justify-start lg:w-72`}
+                aria-label={`Jump to a page, dashboard or host (${SHORTCUT})`}
+                aria-keyshortcuts={SHORTCUT === "⌘K" ? "Meta+K" : "Control+K"}
+              >
+                <Search className="size-4" />
+                <span className="hidden md:inline">Jump to…</span>
+                <kbd className="ml-auto hidden rounded border border-line px-1.5 text-[10px] md:inline">{SHORTCUT}</kbd>
+              </button>
+              <div className="flex items-center gap-1.5 md:ml-auto">
                 {showRange && range.seconds > LONG && (
                   <span
                     className="text-xs text-warn-ink"
@@ -356,6 +431,7 @@ function App() {
                             type="button"
                             onClick={() => range.set(r.label)}
                             aria-pressed={range.label === r.label}
+                            title={`Show the ${lastWords(r.label)}`}
                             className={seg.item}
                           >
                             {r.label}
@@ -365,10 +441,11 @@ function App() {
                     </div>
                   </>
                 )}
+                <Refresh />
                 <button
                   type="button"
                   onClick={() => theme.choose(nextTheme)}
-                  className={`${btn.base} ${btn.secondary} ${btn.icon}`}
+                  className={`${btn.base} ${btn.secondary} ${btn.icon} max-sm:hidden`}
                   title={`Theme: ${theme.theme}`}
                   aria-label={`Theme: ${theme.theme}`}
                 >
@@ -396,7 +473,7 @@ function App() {
             {pageFor(me.data?.role, loc.pathname) ? (
               <Outlet />
             ) : (
-              <p className="text-muted">{guest ? "This page isn't part of the guest view." : "This page needs the editor role."}</p>
+              <NotFound>{guest ? "This page isn't part of the guest view." : "This page needs the editor role."}</NotFound>
             )}
           </main>
         </div>

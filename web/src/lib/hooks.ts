@@ -31,8 +31,8 @@ export function useKeep() {
   return (to: string) => withRange(withChoices(to, pathname, picked), params.get("range"));
 }
 
-export function useHosts() {
-  return useQuery({ queryKey: ["hosts"], queryFn: ({ signal }) => api.hosts(signal), refetchInterval: 15_000 });
+export function useHosts(enabled = true) {
+  return useQuery({ enabled, queryKey: ["hosts"], queryFn: ({ signal }) => api.hosts(signal), refetchInterval: 15_000 });
 }
 
 export function useAlerts(enabled = true) {

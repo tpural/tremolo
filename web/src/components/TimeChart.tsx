@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import uPlot from "uplot";
 import { formatValue } from "../lib/format";
+import { toggle } from "../lib/legend";
+import { ExpandedContext } from "./theme";
 
 // Light lines need to be darker to stand out on white.
 export const PALETTE = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#fb923c", "#60a5fa", "#4ade80", "#f87171", "#2dd4bf"];
@@ -22,6 +24,8 @@ interface Props {
   window?: [number, number];
   /** Draw bars that each count this many seconds; times are their middles. */
   bars?: number;
+  /** Leave out the legend, e.g. for a single series named by the panel. */
+  noLegend?: boolean;
 }
 
 function cssVar(name: string) {
@@ -40,7 +44,10 @@ function stacked(series: ChartSeries[]): ChartSeries[] {
   }));
 }
 
-export function TimeChart({ times, series, unit, stack, height = 220, theme, window: span, bars }: Props) {
+export function TimeChart({ times, series, unit, stack, height: small = 220, theme, window: span, bars, noLegend }: Props) {
+  // A panel opened to fill the screen gets a chart to match.
+  const expanded = useContext(ExpandedContext);
+  const height = expanded ? Math.max(small, Math.round(window.innerHeight * 0.68)) : small;
   const palette = theme === "light" ? LIGHT_PALETTE : PALETTE;
   const el = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
@@ -51,6 +58,12 @@ export function TimeChart({ times, series, unit, stack, height = 220, theme, win
   latest.current = series;
   const windowRef = useRef(span);
   windowRef.current = span;
+  // Series hidden from the legend, by index. A new set of series starts with all shown.
+  const shape = series.map((s) => s.label).join("\n");
+  const [hidden, setHidden] = useState<{ shape: string; set: Set<number> }>({ shape, set: new Set() });
+  const off = hidden.shape === shape ? hidden.set : NONE;
+  const offRef = useRef(off);
+  offRef.current = off;
 
   useEffect(() => {
     const host = el.current;
@@ -63,6 +76,8 @@ export function TimeChart({ times, series, unit, stack, height = 220, theme, win
       height,
       padding: [8, bars ? 20 : 8, 0, 0],
       cursor: { points: { size: 6 }, drag: { x: false, y: false } },
+      // Pointing at a series in the legend dims the others.
+      focus: { alpha: 0.25 },
       legend: { show: false },
       scales: { x: { time: true, range: (_u, min, max) => windowRef.current ?? [min, max] }, y: { range: (_u, min, max) => [Math.min(0, min), max > 0 ? max * 1.1 : 1] } },
       axes: [
@@ -78,6 +93,7 @@ export function TimeChart({ times, series, unit, stack, height = 220, theme, win
         {},
         ...shown.map((s, i) => ({
           label: s.label,
+          show: !offRef.current.has(i),
           stroke: palette[i % palette.length],
           width: 1.5,
           // Fills only help a few lines; with many they turn to mud.
@@ -99,8 +115,8 @@ export function TimeChart({ times, series, unit, stack, height = 220, theme, win
             }
             const rows = u.series
               .slice(1)
-              .map((s, i) => ({ label: String(s.label), v: latest.current[i]?.values[idx] ?? null, color: palette[i % palette.length] }))
-              .filter((r) => r.v != null)
+              .map((s, i) => ({ label: String(s.label), v: latest.current[i]?.values[idx] ?? null, color: palette[i % palette.length], show: s.show !== false }))
+              .filter((r) => r.v != null && r.show)
               .sort((a, b) => (b.v ?? 0) - (a.v ?? 0))
               .slice(0, 8);
             const at = u.data[0][idx] * 1000;
@@ -140,16 +156,50 @@ export function TimeChart({ times, series, unit, stack, height = 220, theme, win
     plot.current?.setData([times, ...shown.map((s) => s.values)] as uPlot.AlignedData);
   }, [times, shown]);
 
+  useEffect(() => {
+    const u = plot.current;
+    if (!u) return;
+    u.batch(() => series.forEach((_, i) => u.series[i + 1] && u.series[i + 1].show !== !off.has(i) && u.setSeries(i + 1, { show: !off.has(i) })));
+  }, [off, series]);
+
+  const legend = !noLegend && series.length > 1;
   return (
-    <div className="relative">
-      <div ref={el} />
-      <div
-        ref={tip}
-        className="pointer-events-none absolute z-10 hidden rounded-lg border border-line bg-panel/95 px-3 py-2 text-xs shadow-lg backdrop-blur"
-      />
+    <div>
+      <div className="relative">
+        <div ref={el} />
+        <div
+          ref={tip}
+          className="pointer-events-none absolute z-10 hidden rounded-lg border border-line bg-panel/95 px-3 py-2 text-xs shadow-lg backdrop-blur"
+        />
+      </div>
+      {legend && (
+        <ul className="mt-2 flex max-h-[4.5rem] flex-wrap gap-x-1 overflow-y-auto text-xs" aria-label="Series">
+          {series.map((s, i) => (
+            <li key={i} className="min-w-0">
+              <button
+                type="button"
+                aria-pressed={!off.has(i)}
+                title={`${s.label}\nClick to show it alone; Ctrl or Shift-click to show or hide it`}
+                onClick={(e) => setHidden({ shape, set: toggle(off, i, series.length, e.ctrlKey || e.metaKey || e.shiftKey) })}
+                onMouseEnter={() => plot.current?.setSeries(i + 1, { focus: true })}
+                onMouseLeave={() => plot.current?.setSeries(null as unknown as number, { focus: false })}
+                className={`flex max-w-64 items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-panel-2 ${off.has(i) ? "text-muted/60" : "text-muted hover:text-fg"}`}
+              >
+                <span
+                  className="inline-block h-0.5 w-3 shrink-0 rounded-full"
+                  style={{ background: off.has(i) ? "currentColor" : palette[i % palette.length] }}
+                />
+                <span className={`truncate ${off.has(i) ? "line-through" : ""}`}>{s.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
+
+const NONE: ReadonlySet<number> = new Set();
 
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

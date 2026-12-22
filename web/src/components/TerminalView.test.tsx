@@ -99,3 +99,14 @@ describe("pauses", () => {
     expect(out).toContain("1m 22s after the one before");
   });
 });
+
+describe("TerminalView with control characters", () => {
+  it("shows terminal escapes in commands and output as text", () => {
+    const html = renderToStaticMarkup(
+      <TerminalView entries={[{ _time: "2026-01-01T00:00:00Z", line: "echo \u001b[31mhi", output: "\u001b]0;title\u0007done" }]} fields={{ prompt: "prompt", command: "line", output: "output" }} />,
+    );
+    expect(html).toContain("echo \\x1b[31mhi");
+    expect(html).toContain("\\x1b]0;title\\x07done");
+    expect(html).not.toContain("\u001b");
+  });
+});

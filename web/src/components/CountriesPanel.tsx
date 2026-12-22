@@ -131,7 +131,7 @@ export default function CountriesPanel({ panel, query, rangeSeconds }: { panel: 
             })}
           </div>
         </div>
-        <ul className="max-h-96 min-w-0 overflow-auto text-sm" aria-label="Addresses by country">
+        <ul className="max-h-96 min-w-0 overflow-auto text-sm" aria-label="Addresses by country" data-grow>
           {countries.map((c) => (
             <Row key={c.code} c={c} most={most} field={field} legend={panel.legend} link={panel.link} open={open === c.code} toggle={() => setOpen(open === c.code ? null : c.code)} />
           ))}

@@ -7,7 +7,7 @@ import { Waterfall } from "../components/Waterfall";
 import { api, traces } from "../lib/api";
 import { useRange } from "../lib/hooks";
 import { bounds, colorServices, ms, serviceColor, tree, type SpanRow } from "../lib/traces";
-import { card, EmptyState, ErrorNote, PageHeader, skeleton } from "../components/ui";
+import { card, EmptyState, ErrorNote, PageHeader, skeleton, useDocumentTitle } from "../components/ui";
 
 function CopyId({ id }: { id: string }) {
   const [done, setDone] = useState(false);
@@ -33,6 +33,7 @@ const linkClass = "inline-flex items-center gap-1 rounded-md border border-line 
 export function TracePage() {
   const { id = "" } = useParams();
   const range = useRange();
+  useDocumentTitle(`Trace ${id.slice(0, 8)}`);
   const keep = (to: string, extra = "") => {
     const q = [range.label !== "1h" ? `range=${range.label}` : "", extra].filter(Boolean).join("&");
     return q ? `${to}?${q}` : to;

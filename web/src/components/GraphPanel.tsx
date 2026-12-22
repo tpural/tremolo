@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api, type GraphFields, type Panel as PanelSpec } from "../lib/api";
 import { countryName } from "../lib/countries";
-import { fillLink } from "../lib/format";
+import { fillLink, visible } from "../lib/format";
 import { bunches, clusters, networkOf, ring, type Cluster, type GraphLink } from "../lib/graph";
 import { useKeep } from "../lib/hooks";
 import { Empty, Problem } from "./Panel";
@@ -97,7 +97,7 @@ function RingView({ cluster, link, places, countries }: Props) {
   return (
     <figure className={`flex min-w-0 flex-col items-center ${nodes.length > WIDE ? "col-span-full" : ""}`} onPointerLeave={() => setFocus(null)}>
       <figcaption className="text-center">
-        <span className="font-semibold">{cluster.name}</span> <Count cluster={cluster} />
+        <span className="font-semibold">{visible(cluster.name)}</span> <Count cluster={cluster} />
       </figcaption>
       <div className="flex w-full flex-1 items-center justify-center py-2">
         <svg
@@ -131,9 +131,9 @@ function RingView({ cluster, link, places, countries }: Props) {
                 <circle cx={s.x} cy={s.y} r={14} fill="transparent" />
                 <circle cx={s.x} cy={s.y} r={node === n ? 8 : 6.5} strokeWidth={2} style={{ fill: "var(--accent)", stroke: "var(--panel)" }} />
                 <text x={s.labelX} y={s.labelY} textAnchor={s.anchor} className="font-mono text-[12px]" style={{ fill: "var(--text)" }}>
-                  <title>{n}</title>
+                  <title>{visible(n)}</title>
                   <tspan x={s.labelX} dy={countries ? "-0.2em" : "0.35em"}>
-                    {short(n)}
+                    {short(visible(n))}
                   </tspan>
                   {countries && (
                     <tspan x={s.labelX} dy="1.2em" className="font-sans text-[11px]" style={{ fill: "var(--muted)" }}>
@@ -159,7 +159,7 @@ function RingView({ cluster, link, places, countries }: Props) {
       </div>
       {/* Two lines' room, so pointing at things doesn't move the page. */}
       <p className="min-h-8 max-w-sm text-center text-xs text-balance text-muted">
-        {detail}
+        {visible(detail ?? "")}
       </p>
     </figure>
   );
@@ -207,7 +207,7 @@ function DotCloud({ cluster, link, places, countries }: Props) {
     <figure className="col-span-full flex min-w-0 flex-col gap-3" onPointerLeave={() => setFocus(null)}>
       <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span>
-          <span className="font-semibold">{cluster.name}</span> <Count cluster={cluster} />
+          <span className="font-semibold">{visible(cluster.name)}</span> <Count cluster={cluster} />
         </span>
         <input
           type="search"
@@ -280,7 +280,7 @@ function DotCloud({ cluster, link, places, countries }: Props) {
       </div>
       {/* Two lines' room, so pointing at things doesn't move the page. */}
       <p className="min-h-8 text-xs text-balance text-muted">
-        {detail}
+        {visible(detail ?? "")}
         {!focus && (detail ? " · " : "") + "Point at a dot for its address and the ones it is linked to."}
       </p>
     </figure>

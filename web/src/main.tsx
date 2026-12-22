@@ -23,6 +23,8 @@ import { ProfilePage } from "./pages/ProfilePage";
 import { ActivityPage, UsersPage } from "./pages/UsersPage";
 import { AgentsPage, InvestigationPage, InvestigationsPage } from "./pages/InvestigationsPage";
 import { LegacyAck } from "./pages/LegacyAck";
+import { isPaused } from "./lib/live";
+import { NotFound } from "./components/ui";
 
 /** OldRule sends links from before Rules had its own page. */
 function OldRule() {
@@ -30,7 +32,8 @@ function OldRule() {
   return <Navigate to={`/rules/${encodeURIComponent(name)}${location.search}`} replace />;
 }
 
-const client = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } } });
+// While auto-refresh is paused queries count as unfocused, and a retry would wait for focus, so fail at once instead.
+const client = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: (failures) => failures < 1 && !isPaused() } } });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -68,7 +71,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="frontend/:app" element={<FrontendAppPage />} />
               <Route path="profile" element={<ProfilePage />} />
               <Route path="users" element={<UsersPage />} />
-              <Route path="*" element={<p className="text-muted">Not found.</p>} />
+              <Route path="*" element={<NotFound />} />
             </Route>
           </Route>
         </Routes>

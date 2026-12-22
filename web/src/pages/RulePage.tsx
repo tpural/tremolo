@@ -8,6 +8,7 @@ import { useAlerts, useMe } from "../lib/hooks";
 import { SeverityBadge, seconds } from "./AlertsPage";
 import { CodeEditor } from "../components/CodeEditor";
 import { errorLine } from "../lib/starlark";
+import { useDocumentTitle } from "../components/ui";
 
 /** STARTER is a new rule's source: a small, working example to edit. */
 export const STARTER = `# Alert when the API serves errors.
@@ -44,6 +45,7 @@ export function RulePage() {
   const { name = "new" } = useParams();
   const [params] = useSearchParams();
   const isNew = name === "new";
+  useDocumentTitle(isNew ? "New rule" : name);
   const alerts = useAlerts();
   const me = useMe();
   const navigate = useNavigate();

@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useLocation, useNavigationType, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigationType, useParams, useSearchParams } from "react-router";
 import { PanelGrid } from "../components/PanelGrid";
 import { api, type ChoiceVariable, type Section as SectionSpec } from "../lib/api";
+import { anchor } from "../lib/format";
 import { Picked, useRange } from "../lib/hooks";
 import { choiceVariables, fillChoices, pick, usesVariable } from "../lib/variables";
 import { button, ErrorNote, field, fieldSm, PageHeader, skeleton } from "../components/ui";
@@ -64,6 +65,7 @@ export function DashboardPage() {
         {detail && subject ? (
           <PageHeader
             title={<span className="break-all">{subject}</span>}
+            docTitle={`${subject} · ${dash.data.title}`}
             mono
             sub={detail.help}
             back={{ to: others.size ? `?${others}` : `/d/${id}`, label: detail.back ?? dash.data.title }}
@@ -77,6 +79,7 @@ export function DashboardPage() {
         )}
         {Object.keys(boxes).length > 0 && <Variables key={params.toString()} vars={boxes} set={set} />}
         {lists.length > 0 && <Choices variables={lists} chosen={chosen} choose={choose} />}
+        {(view.sections?.length ?? 0) >= 2 && <Contents sections={view.sections!} />}
         {view.panels.length > 0 && <PanelGrid key={subject} dashboard={dash.data.id} panels={view.panels} vars={asked} rangeSeconds={range.seconds} />}
         {view.sections?.map((s) => <Section key={`${subject}-${s.title}`} dashboard={dash.data.id} section={s} vars={asked} rangeSeconds={range.seconds} />)}
       </div>
@@ -133,7 +136,8 @@ function useScroll(subject: string, ready: boolean) {
 /** Section is a titled group of panels. A collapsed one loads when it's opened, by hand or by a link to its id. */
 function Section({ dashboard, section, vars, rangeSeconds }: { dashboard: string; section: SectionSpec; vars: Record<string, string>; rangeSeconds: number }) {
   const { hash, key } = useLocation();
-  const target = Boolean(section.id) && hash === `#${section.id}`;
+  const id = anchor(section);
+  const target = hash === `#${id}`;
   const [open, setOpen] = useState(!section.collapsed || target);
   const el = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -145,7 +149,7 @@ function Section({ dashboard, section, vars, rangeSeconds }: { dashboard: string
   }, [target, key]);
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
-    <section ref={el} id={section.id} className="scroll-mt-20 space-y-3" aria-label={section.title}>
+    <section ref={el} id={id} className="scroll-mt-28 space-y-3" aria-label={section.title}>
       <div>
         <h2 className="text-base font-semibold">
           {section.collapsed ? (
@@ -160,6 +164,28 @@ function Section({ dashboard, section, vars, rangeSeconds }: { dashboard: string
       </div>
       {open && <PanelGrid dashboard={dashboard} panels={section.panels} vars={vars} rangeSeconds={rangeSeconds} />}
     </section>
+  );
+}
+
+/** Contents lists a long dashboard's sections, to go straight to one; a folded one opens. It stays in view on wide screens. */
+function Contents({ sections }: { sections: SectionSpec[] }) {
+  const { search } = useLocation();
+  return (
+    <nav
+      aria-label="Sections"
+      className="z-10 -mx-1 flex gap-1 overflow-x-auto px-1 py-1 text-sm whitespace-nowrap [scrollbar-width:none] md:sticky md:top-[var(--header-h,3rem)] md:bg-bg/85 md:backdrop-blur"
+    >
+      <span className="self-center pr-1 text-xs text-muted">On this page</span>
+      {sections.map((s) => (
+        <Link
+          key={anchor(s)}
+          to={{ search, hash: `#${anchor(s)}` }}
+          className="rounded-full border border-line bg-panel px-2.5 py-0.5 text-xs text-muted hover:border-accent hover:text-fg"
+        >
+          {s.title}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

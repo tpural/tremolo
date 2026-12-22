@@ -1,5 +1,5 @@
 import { ArrowLeft } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { withRange } from "../lib/time";
 
@@ -52,21 +52,36 @@ export const badgeTone = {
 export const pill = "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs";
 export const skeleton = "animate-pulse rounded-lg bg-panel-2";
 
-/** PageHeader is a page's title, a line about it, an optional way back, and its actions. */
+/** useDocumentTitle names the browser tab after the page, e.g. "Logs · tremolo", while it's open. */
+export function useDocumentTitle(title: string | undefined) {
+  useEffect(() => {
+    if (!title) return;
+    document.title = `${title} · tremolo`;
+    return () => {
+      document.title = "tremolo";
+    };
+  }, [title]);
+}
+
+/** PageHeader is a page's title, a line about it, an optional way back, and its actions. It names the browser tab too. */
 export function PageHeader({
   title,
   sub,
   back,
   actions,
   mono,
+  docTitle,
 }: {
   title: ReactNode;
   sub?: ReactNode;
   back?: { to: string; label: string };
   actions?: ReactNode;
   mono?: boolean;
+  /** The tab's name when title isn't plain text. */
+  docTitle?: string;
 }) {
   const [params] = useSearchParams();
+  useDocumentTitle(docTitle ?? (typeof title === "string" ? title : undefined));
   return (
     <div className="space-y-1">
       {back && (
@@ -77,7 +92,7 @@ export function PageHeader({
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className={`text-2xl font-semibold tracking-tight ${mono ? "font-mono" : ""}`}>{title}</h1>
         {sub && <div className="text-sm text-muted">{sub}</div>}
-        {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2 max-sm:w-full sm:ml-auto">{actions}</div>}
       </div>
     </div>
   );
@@ -101,6 +116,22 @@ export function EmptyState({ children, action, compact }: { children: ReactNode;
       <div>{children}</div>
       {action}
     </div>
+  );
+}
+
+/** NotFound is a page that isn't there, or isn't for this person, with a way back to the start. */
+export function NotFound({ children = "There's no page at this address." }: { children?: ReactNode }) {
+  useDocumentTitle("Not found");
+  return (
+    <EmptyState
+      action={
+        <Link to="/" className={button("secondary", "sm")}>
+          Go to Hosts
+        </Link>
+      }
+    >
+      {children}
+    </EmptyState>
   );
 }
 

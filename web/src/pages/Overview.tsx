@@ -6,7 +6,7 @@ import { PanelGrid } from "../components/PanelGrid";
 import { api, type Host } from "../lib/api";
 import { useHosts, useRange } from "../lib/hooks";
 import { HOST_CPU, HOST_LABEL, HOST_MEM } from "../lib/queries";
-import { message } from "../components/ui";
+import { message, useDocumentTitle } from "../components/ui";
 
 function byHost(query: string) {
   return {
@@ -46,6 +46,7 @@ type Filter = "all" | "kubernetes" | "server";
 
 export function Overview() {
   const hosts = useHosts();
+  useDocumentTitle("Hosts");
   const range = useRange();
   const [filter, setFilter] = useState<Filter>("all");
   const cpu = useQuery(byHost(HOST_CPU));

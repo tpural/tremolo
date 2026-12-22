@@ -3,6 +3,7 @@ import { Fragment, memo, useState } from "react";
 import { Link } from "react-router";
 import type { LogEntry } from "../lib/api";
 import { level, sourceOf, tokenize, type Level, type Token } from "../lib/logs";
+import { visible } from "../lib/format";
 
 export const LEVEL_STYLE: Record<Level, { label: string; bar: string; pill: string; row: string }> = {
   error: { label: "ERR", bar: "bg-bad", pill: "bg-bad/15 text-bad", row: "bg-bad/[0.06]" },
@@ -47,7 +48,7 @@ function Highlight({ text, terms }: { text: string; terms: string[] }) {
 export function Message({ text, terms = [] }: { text: string; terms?: string[] }) {
   return (
     <>
-      {tokenize(text).map((t, i) => (
+      {tokenize(visible(text)).map((t, i) => (
         <span key={i} className={TOKEN_CLASS[t.kind]}>
           <Highlight text={t.text} terms={terms} />
         </span>
@@ -170,7 +171,7 @@ const Row = memo(function Row({
               {fields.map(([k, v]) => (
                 <tr key={k} className="group/field hover:bg-panel-2">
                   <td className="py-0.5 pr-3 align-top text-muted">{k}</td>
-                  <td className="py-0.5 break-all">{v}</td>
+                  <td className="py-0.5 break-all">{visible(v)}</td>
                   <td className="w-16 py-0.5 text-right whitespace-nowrap">
                     {actions.onFilter && k !== "_stream_id" && (
                       <span className="invisible inline-flex gap-1 group-hover/field:visible group-focus-within/field:visible [@media(hover:none)]:visible">
@@ -227,7 +228,7 @@ export function LogList({
   // Show the date only when the lines span more than one day.
   const days = new Set(entries.map((e) => (e._time ?? "").slice(0, 10)));
   return (
-    <div className="overflow-auto font-mono text-xs leading-5" style={{ maxHeight }}>
+    <div className="overflow-auto font-mono text-xs leading-5" style={{ maxHeight }} data-grow>
       {entries.map((e, i) => {
         const k = rowKey(e, i);
         return (
