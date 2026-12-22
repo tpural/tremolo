@@ -39,7 +39,7 @@ import { ThemeContext } from "./theme";
 import { btn, field, fieldSm, NotFound, seg } from "./ui";
 
 function navClass({ isActive }: { isActive: boolean }) {
-  return `flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${isActive ? "bg-panel-2 text-fg font-medium" : "text-muted hover:text-fg"}`;
+  return `flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${isActive ? "bg-panel-2 text-fg font-medium [&>svg]:text-accent" : "text-muted hover:bg-panel-2/60 hover:text-fg"}`;
 }
 
 /** guestPage reports whether a guest may open a page: hosts, logs, traces, agent runs, alerts, investigations, runbooks and dashboards. */

@@ -111,7 +111,7 @@ function Framed({
             </button>
           </div>
         )}
-        {panel.help && <p className="mb-2 text-xs text-muted">{panel.help}</p>}
+        {panel.help && <Help text={panel.help} full={expanded} />}
         <ExpandedContext.Provider value={expanded}>
           {missing.length > 0 ? (
             <p className="py-10 text-center text-xs text-muted">Pick a {missing.join(" and ")} above, or open one from a list on this page.</p>
@@ -137,6 +137,35 @@ function Framed({
         </ExpandedContext.Provider>
       </section>
     </>
+  );
+}
+
+/** Help is a panel's line of explanation. Past two lines it folds, with a button to read the rest. */
+function Help({ text, full }: { text: string; full: boolean }) {
+  const el = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const p = el.current;
+    if (!p) return;
+    const measure = () => setLong(p.scrollHeight > p.clientHeight + 1);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(p);
+    return () => ro.disconnect();
+  }, [text]);
+  const shown = open || full;
+  return (
+    <div className="mb-2 text-xs text-muted">
+      <p ref={el} className={shown ? "" : "line-clamp-2"}>
+        {text}
+      </p>
+      {(long || open) && !full && (
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="text-accent hover:underline">
+          {open ? "Less" : "More"}
+        </button>
+      )}
+    </div>
   );
 }
 
