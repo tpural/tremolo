@@ -92,7 +92,7 @@ export function PageHeader({
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className={`text-2xl font-semibold tracking-tight ${mono ? "font-mono" : ""}`}>{title}</h1>
         {sub && <div className="text-sm text-muted">{sub}</div>}
-        {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2 max-sm:w-full sm:ml-auto">{actions}</div>}
       </div>
     </div>
   );

@@ -40,7 +40,7 @@ export const STATE: Record<HostState, { label: string; dot: string; text: string
 
 export function HostTiles({ hosts, cpu, mem }: { hosts: Host[]; cpu: Map<string, number>; mem: Map<string, number> }) {
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] sm:gap-3">
       {hosts.map((n) => {
         const s = STATE[n.state];
         const Icon = s.icon;
@@ -54,10 +54,15 @@ export function HostTiles({ hosts, cpu, mem }: { hosts: Host[]; cpu: Map<string,
             }`}
           >
             <div className="flex items-center gap-2">
-              <Icon className={`size-4 ${s.text}`} />
-              <span className="truncate font-medium">{n.name}</span>
-              <KindBadge host={n} compact />
-              <span className={`size-2 rounded-full ${s.dot}`} title={s.label} />
+              <Icon className={`size-4 shrink-0 ${s.text}`} />
+              <span className="min-w-0 flex-1 truncate font-medium" title={n.name}>
+                {n.name}
+              </span>
+              {/* On phones the group's heading says the kind, and the name needs the room. */}
+              <span className="hidden sm:contents">
+                <KindBadge host={n} compact />
+              </span>
+              <span className={`size-2 shrink-0 rounded-full ${s.dot}`} title={s.label} />
             </div>
             <p className="mt-1 text-xs text-muted">
               {s.label}
