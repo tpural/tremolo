@@ -44,10 +44,23 @@ describe("a big cluster", () => {
     </MemoryRouter>,
   );
 
-  it("draws the first 24 and offers the rest", () => {
-    expect(html.match(/<a /g)).toHaveLength(24);
-    expect(html).toContain("and 6 more not drawn");
-    expect(html).toContain("Show all 30");
+  it("bunches every dot by network, each a link, with a filter and no lines", () => {
+    expect(html.match(/<a /g)).toHaveLength(30);
+    expect(html).toContain("192.0.0.0/16");
+    expect(html).toContain('type="search"');
+    expect(html).not.toContain("<line");
+    expect(html).not.toContain("By country");
+  });
+
+  it("offers grouping by country when it knows countries", () => {
+    const withPlaces = renderToStaticMarkup(
+      <MemoryRouter>
+        <ClusterView cluster={big} link="?ip={id}" places={{ "192.0.2.1": "FR", "192.0.2.2": "FR" }} countries />
+      </MemoryRouter>,
+    );
+    expect(withPlaces).toContain("By country");
+    expect(withPlaces).toContain("France");
+    expect(withPlaces.indexOf("France")).toBeLessThan(withPlaces.indexOf("Unknown"));
   });
 
   it("offers nothing more when everything is drawn", () => {
@@ -56,6 +69,7 @@ describe("a big cluster", () => {
         <ClusterView cluster={cluster} countries={false} />
       </MemoryRouter>,
     );
-    expect(small).not.toContain("Show all");
+    expect(small).not.toContain('type="search"');
+    expect(small).toContain("<line");
   });
 });
