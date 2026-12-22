@@ -36,7 +36,7 @@ import { lastWords, LONG, RANGES, usesRange } from "../lib/time";
 import { Palette, SHORTCUT, usePaletteKey } from "./Palette";
 import { Refresh } from "./Refresh";
 import { ThemeContext } from "./theme";
-import { btn, field, fieldSm, NotFound, seg } from "./ui";
+import { badge as badgeClass, badgeTone, btn, field, fieldSm, NotFound, seg } from "./ui";
 
 function navClass({ isActive }: { isActive: boolean }) {
   return `flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${isActive ? "bg-panel-2 text-fg font-medium [&>svg]:text-accent" : "text-muted hover:bg-panel-2/60 hover:text-fg"}`;
@@ -193,6 +193,12 @@ function App() {
     return () => ro.disconnect();
   }, []);
   useEffect(() => setMore(false), [loc.pathname]);
+  // Guests look but can't change anything, so say so where they'll see it.
+  const readOnly = guest && (
+    <span className={`${badgeClass} ${badgeTone.neutral} normal-case tracking-normal`} title="You can look at everything here, but not change it">
+      Read-only
+    </span>
+  );
   const [jumping, setJumping] = useState(false);
   const openJump = useCallback(() => setJumping(true), []);
   const closeJump = useCallback(() => setJumping(false), []);
@@ -340,6 +346,7 @@ function App() {
           <div className="flex items-center gap-2 px-3">
             <img src="/loon-calling.png" alt="" className="h-7" />
             <span className="text-lg font-semibold tracking-tight">tremolo</span>
+            {readOnly}
           </div>
           <Section title="Observe">{observe}</Section>
           {dashboardList}
@@ -382,7 +389,7 @@ function App() {
           >
             <div className="flex items-center gap-2 md:contents">
               <span className="flex shrink-0 items-center gap-1.5 font-semibold md:hidden">
-                <img src="/loon-calling.png" alt="" className="h-5" /> tremolo
+                <img src="/loon-calling.png" alt="" className="h-5" /> tremolo {readOnly}
               </span>
               <button
                 type="button"
