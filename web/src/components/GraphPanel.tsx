@@ -4,12 +4,13 @@ import { Link } from "react-router";
 import { api, type GraphFields, type Panel as PanelSpec } from "../lib/api";
 import { countryName } from "../lib/countries";
 import { fillLink } from "../lib/format";
-import { clusters, ring, type Cluster, type GraphLink } from "../lib/graph";
+import { bunches, clusters, networkOf, ring, type Cluster, type GraphLink } from "../lib/graph";
 import { useKeep } from "../lib/hooks";
 import { Empty, Problem } from "./Panel";
+import { field, fieldSm, seg } from "./ui";
 
 const ROWS = 2000; // the most a log query returns
-const SHOWN = 24; // dots in a cluster, until "Show all"
+const SHOWN = 24; // dots drawn as a ring with lines; bigger clusters are bunched dots
 const WIDE = 12; // dots from which a cluster gets a row to itself
 const LONGEST = 24; // characters of a label
 const LETTER = 7.3; // the width of one, in the label's font
@@ -52,13 +53,19 @@ export function GraphPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; q
 
 type Focus = { node: string } | { link: GraphLink } | null;
 
-export function ClusterView({ cluster, link, places, countries }: { cluster: Cluster; link?: string; places?: Record<string, string>; countries: boolean }) {
+type Props = { cluster: Cluster; link?: string; places?: Record<string, string>; countries: boolean };
+
+export function ClusterView(props: Props) {
+  // Past SHOWN, a ring's labels only fit shrunk too small to read and its lines become a tangle.
+  return props.cluster.nodes.length > SHOWN ? <DotCloud {...props} /> : <RingView {...props} />;
+}
+
+function RingView({ cluster, link, places, countries }: Props) {
   const keep = useKeep();
   const [focus, setFocus] = useState<Focus>(null);
-  const [all, setAll] = useState(false);
-  const nodes = all ? cluster.nodes : cluster.nodes.slice(0, SHOWN);
+  const nodes = cluster.nodes;
   const index = new Map(nodes.map((n, i) => [n, i]));
-  const links = cluster.links.filter((l) => index.has(l.from) && index.has(l.to));
+  const links = cluster.links;
   const place = (n: string) => (countries && places ? countryName(places[n] ?? "") : "");
   const longest = Math.max(...nodes.map((n) => Math.max(short(n).length, short(place(n)).length)));
   const { width, height, spots } = ring(nodes.length, longest * LETTER, countries ? 2 : 1);
@@ -75,7 +82,6 @@ export function ClusterView({ cluster, link, places, countries }: { cluster: Clu
     const why = [...new Set(mine.map((l) => l.label).filter(Boolean))];
     detail = `${node}${place(node) ? ` (${place(node)})` : ""} is linked to ${mine.length} ${mine.length === 1 ? "other" : "others"}${why.length === 1 ? `: ${why[0]}` : ""}`;
   }
-  const extra = cluster.nodes.length - nodes.length;
 
   return (
     <figure className={`flex min-w-0 flex-col items-center ${nodes.length > WIDE ? "col-span-full" : ""}`} onPointerLeave={() => setFocus(null)}>
@@ -143,13 +149,128 @@ export function ClusterView({ cluster, link, places, countries }: { cluster: Clu
       {/* Two lines' room, so pointing at things doesn't move the page. */}
       <p className="min-h-8 max-w-sm text-center text-xs text-balance text-muted">
         {detail}
-        {!focus && extra > 0 && ` (and ${extra.toLocaleString()} more not drawn)`}
       </p>
-      {cluster.nodes.length > SHOWN && (
-        <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="text-xs text-accent hover:underline">
-          {all ? `Show the first ${SHOWN}` : `Show all ${cluster.nodes.length.toLocaleString()}`}
-        </button>
-      )}
+    </figure>
+  );
+}
+
+type GroupBy = "country" | "network";
+
+/**
+ * DotCloud shows a big cluster as dots bunched by country or network, which says more about a botnet
+ * than a hundred crossing lines. Pointing at a dot names it and lights up the ones it is linked to; the
+ * filter keeps the dots whose address, network or country matches.
+ */
+function DotCloud({ cluster, link, places, countries }: Props) {
+  const keep = useKeep();
+  const [focus, setFocus] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const [by, setBy] = useState<GroupBy>(countries ? "country" : "network");
+  const place = (n: string) => (countries && places ? countryName(places[n] ?? "") : "");
+  const key = by === "country" ? place : networkOf;
+  const other = by === "country" ? "Unknown" : "Other";
+  const groups = useMemo(() => bunches(cluster.nodes, key, other), [cluster.nodes, by, places]); // eslint-disable-line react-hooks/exhaustive-deps
+  const neighbours = useMemo(() => {
+    const m = new Map<string, Set<string>>();
+    for (const l of cluster.links) {
+      m.set(l.from, (m.get(l.from) ?? new Set()).add(l.to));
+      m.set(l.to, (m.get(l.to) ?? new Set()).add(l.from));
+    }
+    return m;
+  }, [cluster.links]);
+  const q = filter.trim().toLowerCase();
+  const matches = (n: string) => !q || n.toLowerCase().includes(q) || place(n).toLowerCase().includes(q) || networkOf(n).includes(q);
+  const shown = cluster.nodes.filter(matches).length;
+  const near = focus ? neighbours.get(focus) : undefined;
+
+  let detail = cluster.note;
+  if (focus) {
+    const mine = cluster.links.filter((l) => l.from === focus || l.to === focus);
+    const why = [...new Set(mine.map((l) => l.label).filter(Boolean))];
+    const where = [place(focus), networkOf(focus)].filter(Boolean).join(", ");
+    detail = `${focus}${where ? ` (${where})` : ""} is linked to ${mine.length} ${mine.length === 1 ? "other" : "others"}${why.length === 1 ? `: ${why[0]}` : ""}`;
+  }
+
+  return (
+    <figure className="col-span-full flex min-w-0 flex-col gap-3" onPointerLeave={() => setFocus(null)}>
+      <figcaption className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span>
+          <span className="font-semibold">{cluster.name}</span> <span className="text-xs text-muted tabular-nums">{cluster.nodes.length}</span>
+        </span>
+        <input
+          type="search"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          onFocus={() => setFocus(null)}
+          placeholder={countries ? "Filter by address, network or country" : "Filter by address or network"}
+          aria-label={`Filter ${cluster.name}`}
+          className={`${field} ${fieldSm} w-64 max-w-full`}
+        />
+        {countries && (
+          <div className={seg.wrap} role="group" aria-label="Group by">
+            {(["country", "network"] as const).map((g) => (
+              <button key={g} type="button" aria-pressed={by === g} className={seg.item} onClick={() => setBy(g)}>
+                {g === "country" ? "By country" : "By network"}
+              </button>
+            ))}
+          </div>
+        )}
+        {q && (
+          <span className="text-xs text-muted tabular-nums" aria-live="polite">
+            {shown.toLocaleString()} of {cluster.nodes.length.toLocaleString()} match
+          </span>
+        )}
+      </figcaption>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-x-5 gap-y-3">
+        {groups.map((g) => {
+          const visible = g.nodes.filter(matches);
+          if (!visible.length) return null;
+          return (
+            <div key={g.name} className="min-w-0">
+              <div className="mb-1 flex items-baseline justify-between gap-2 text-xs">
+                <span className="truncate font-medium" title={g.name}>
+                  {g.name}
+                </span>
+                <span className="text-muted tabular-nums">{q ? `${visible.length}/${g.nodes.length}` : g.nodes.length}</span>
+              </div>
+              <ul className="flex flex-wrap gap-0.5" aria-label={`${g.name}: ${visible.length}`}>
+                {visible.map((n) => {
+                  const to = link && fillLink(link, { id: n });
+                  const lit = n === focus || near?.has(n);
+                  const dim = focus && !lit;
+                  const where = [place(n), networkOf(n)].filter(Boolean).join(", ");
+                  const label = where ? `${n} (${where})` : n;
+                  const dot = (
+                    <span
+                      className={`block size-3 rounded-full border-2 border-panel transition-opacity ${n === focus ? "ring-2 ring-accent" : ""}`}
+                      style={{ background: lit ? "var(--accent)" : "var(--border-strong)", opacity: dim ? 0.35 : 1 }}
+                    />
+                  );
+                  const events = { onPointerEnter: () => setFocus(n), onFocus: () => setFocus(n), onBlur: () => setFocus(null), title: label };
+                  return (
+                    <li key={n}>
+                      {to ? (
+                        <Link to={keep(to)} aria-label={`Open ${label}`} className="block p-0.5" {...events}>
+                          {dot}
+                        </Link>
+                      ) : (
+                        <span tabIndex={0} aria-label={label} className="block p-0.5" {...events}>
+                          {dot}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+      {/* Two lines' room, so pointing at things doesn't move the page. */}
+      <p className="min-h-8 text-xs text-balance text-muted">
+        {detail}
+        {!focus && (detail ? " · " : "") + "Point at a dot for its address and the ones it is linked to."}
+      </p>
     </figure>
   );
 }
