@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { Panel } from "../lib/api";
 import { initialLive, reduceLive, type LiveState, type Stream } from "../lib/liveStream";
-import { LiveView } from "./LivePanel";
+import { LiveView, type Paused } from "./LivePanel";
 
 const panel: Panel = {
   title: "Now",
@@ -55,7 +55,7 @@ const state: LiveState = reduceLive(
   now - 1000,
 );
 
-function draw(over: Partial<{ state: LiveState; link: Stream; paused: "held" | "pointer" | null; pending: number; panel: Panel }> = {}) {
+function draw(over: Partial<{ state: LiveState; link: Stream; paused: Paused; pending: number; panel: Panel; busy: boolean }> = {}) {
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={["/d/x?range=7d"]}>
       <LiveView
@@ -66,6 +66,7 @@ function draw(over: Partial<{ state: LiveState; link: Stream; paused: "held" | "
         paused={over.paused ?? null}
         pending={over.pending ?? 0}
         countries={{ "203.0.113.9": "FR" }}
+        busy={over.busy}
         href={(to) => `${to}&range=7d`}
       />
     </MemoryRouter>,
@@ -120,6 +121,18 @@ describe("LiveView", () => {
     const empty = draw({ state: { ...state, conns: [], lines: [] }, panel: { ...panel, empty: "Nobody here." } });
     expect(empty).toContain("Nobody here.");
     expect(empty.match(/h-72/g)).toHaveLength(2);
+  });
+
+  it("offers a way back to the newest when scrolled away", () => {
+    expect(html).not.toContain("Jump to latest");
+    const away = draw({ paused: "scrolled", pending: 4 });
+    expect(away).toContain("Jump to latest (4 new)");
+    expect(away).toContain("Paused while scrolled · 4 new");
+  });
+
+  it("marks the lists busy while a batch is applied", () => {
+    expect(html).toContain('aria-busy="false"');
+    expect(draw({ busy: true }).match(/aria-busy="true"/g)).toHaveLength(2);
   });
 
   it("says when lines were skipped", () => {

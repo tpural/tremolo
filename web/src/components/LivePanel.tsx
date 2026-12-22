@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Pause, Play } from "lucide-react";
+import { ArrowUp, Pause, Play } from "lucide-react";
 import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api, type Column, type Panel as PanelSpec } from "../lib/api";
@@ -35,12 +35,13 @@ const FRESH_MS = 2500;
 const ANNOUNCE_MS = 30_000;
 
 export function LivePanel({ dashboard, panel, vars }: { dashboard: string; panel: PanelSpec; vars: Record<string, string> }) {
-  const { state, link } = useLiveStream(liveURL(dashboard, panel.title, vars));
+  const { state, link, busy } = useLiveStream(liveURL(dashboard, panel.title, vars));
   const now = useNow(1000);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [held, setHeld] = useState(false);
-  const paused = held ? "held" : hovered || focused ? "pointer" : null;
+  const [scrolled, setScrolled] = useState(false);
+  const paused = held ? "held" : scrolled ? "scrolled" : hovered || focused ? "pointer" : null;
   // While paused the panel shows what it had, so nothing moves under the reader.
   const frozen = useRef(state);
   if (!paused) frozen.current = state;
@@ -65,28 +66,44 @@ export function LivePanel({ dashboard, panel, vars }: { dashboard: string; panel
         paused={paused}
         pending={pending}
         countries={countries}
+        busy={busy}
         onHold={() => setHeld((h) => !h)}
+        onScrolled={setScrolled}
         href={(to) => keep(to)}
       />
     </div>
   );
 }
 
+/** Why the panel is paused: the Pause button, a list scrolled away from the top, or pointing at it. */
+export type Paused = "held" | "scrolled" | "pointer" | null;
+
 interface ViewProps {
   panel: PanelSpec;
   state: LiveState;
   link: Stream;
   now: number;
-  paused: "held" | "pointer" | null;
+  paused: Paused;
   pending: number;
   countries?: Record<string, string>;
+  /** A batch is being applied, so screen readers wait for it. */
+  busy?: boolean;
   onHold?: () => void;
+  /** onScrolled says whether the reader has scrolled a list away from its newest items. */
+  onScrolled?: (away: boolean) => void;
   /** href keeps the page's range and choices in a link. */
   href?: (to: string) => string;
 }
 
 /** LiveView draws a live panel's state; LivePanel keeps it up to date. */
-export function LiveView({ panel, state, link, now, paused, pending, countries, onHold, href = (t) => t }: ViewProps) {
+export function LiveView({ panel, state, link, now, paused, pending, countries, busy = false, onHold, onScrolled, href = (t) => t }: ViewProps) {
+  const connsList = useRef<HTMLDivElement>(null);
+  const feedList = useRef<HTMLDivElement>(null);
+  const away = () => (connsList.current?.scrollTop ?? 0) > 4 || (feedList.current?.scrollTop ?? 0) > 4;
+  const jump = () => {
+    for (const el of [connsList.current, feedList.current]) el?.scrollTo({ top: 0 });
+    onScrolled?.(false);
+  };
   const live = panel.live!;
   const columns = live.columns ?? [];
   const feed = live.feed?.length ? live.feed : ["_msg"];
@@ -103,16 +120,26 @@ export function LiveView({ panel, state, link, now, paused, pending, countries, 
             {state.dropped > 0 && ` · ${state.dropped.toLocaleString()} lines skipped as too many at once`}
           </span>
         )}
+        {paused === "scrolled" && (
+          <button
+            type="button"
+            onClick={jump}
+            className="ml-auto inline-flex h-7 items-center gap-1 rounded-md bg-accent/12 px-2 text-xs font-medium text-accent hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+          >
+            <ArrowUp className="size-3.5" aria-hidden />
+            Jump to latest{pending ? ` (${pending} new)` : ""}
+          </button>
+        )}
         <button
           type="button"
           aria-pressed={paused === "held"}
           onClick={onHold}
-          className="ml-auto inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted hover:bg-panel-2 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none"
+          className={`${paused === "scrolled" ? "" : "ml-auto"} inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted hover:bg-panel-2 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:outline-none`}
         >
           {paused === "held" ? <Play className="size-3.5" aria-hidden /> : <Pause className="size-3.5" aria-hidden />}
           {paused === "held" ? "Resume" : "Pause"}
         </button>
-        <span className="sr-only" aria-live="polite" aria-atomic="true">
+        <span className="sr-only" aria-live="polite" aria-atomic="true" aria-busy={busy}>
           {announce}
         </span>
       </div>
@@ -124,10 +151,16 @@ export function LiveView({ panel, state, link, now, paused, pending, countries, 
           <div className="h-72 animate-pulse rounded-lg bg-panel-2" />
         </div>
       ) : (
-        <div className={`grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] ${stale ? "opacity-70" : ""}`}>
+        <div className={`grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] ${stale ? "opacity-70" : ""}`} aria-busy={busy}>
           <div className="min-w-0">
             <h4 className="mb-1 text-xs font-medium text-muted">Connections</h4>
-            <div className="h-72 overflow-auto rounded-lg border border-line" tabIndex={0} aria-label="Connections">
+            <div
+              ref={connsList}
+              onScroll={() => onScrolled?.(away())}
+              className="h-72 overflow-auto rounded-lg border border-line"
+              tabIndex={0}
+              aria-label="Connections"
+            >
               {state.conns.length === 0 ? (
                 <p className="px-3 py-10 text-center text-sm text-muted">{panel.empty ?? "Nobody is connected."}</p>
               ) : (
@@ -151,7 +184,13 @@ export function LiveView({ panel, state, link, now, paused, pending, countries, 
           </div>
           <div className="min-w-0">
             <h4 className="mb-1 text-xs font-medium text-muted">Latest lines</h4>
-            <div className="h-72 overflow-auto rounded-lg border border-line" tabIndex={0} aria-label="Latest lines">
+            <div
+              ref={feedList}
+              onScroll={() => onScrolled?.(away())}
+              className="h-72 overflow-auto rounded-lg border border-line"
+              tabIndex={0}
+              aria-label="Latest lines"
+            >
               {state.lines.length === 0 ? (
                 <p className="px-3 py-10 text-center text-sm text-muted">Nothing yet. New lines show here as they arrive.</p>
               ) : (
@@ -258,7 +297,7 @@ function ConnRow({
   );
 }
 
-function StatusPill({ link, status, paused, pending, now }: { link: Stream; status: string; paused: ViewProps["paused"]; pending: number; now: number }) {
+function StatusPill({ link, status, paused, pending, now }: { link: Stream; status: string; paused: Paused; pending: number; now: number }) {
   let tone = badgeTone.neutral;
   let dot = "bg-muted";
   let text: string;
@@ -280,7 +319,8 @@ function StatusPill({ link, status, paused, pending, now }: { link: Stream; stat
     tone = badgeTone.warn;
     dot = "bg-warn";
   } else if (paused) {
-    text = `Paused${paused === "pointer" ? " while pointing at it" : ""}${pending ? ` · ${pending} new` : ""}`;
+    const why = { held: "", pointer: " while pointing at it", scrolled: " while scrolled" }[paused];
+    text = `Paused${why}${pending ? ` · ${pending} new` : ""}`;
     tone = badgeTone.info;
     dot = "bg-accent";
   } else {
@@ -297,9 +337,14 @@ function StatusPill({ link, status, paused, pending, now }: { link: Stream; stat
 }
 
 /** useLiveStream follows url, reconnecting with backoff, until it unmounts. */
-export function useLiveStream(url: string): { state: LiveState; link: Stream } {
+export function useLiveStream(url: string): { state: LiveState; link: Stream; busy: boolean } {
   const [state, dispatch] = useReducer((s: LiveState, ev: SSEvent) => reduceLive(s, ev), initialLive);
   const [link, setLink] = useState<Stream>({ phase: "connecting" });
+  // Busy from an event until the render that shows it is done.
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (busy) setBusy(false);
+  }, [state, busy]);
   const hidden = useHidden(HIDDEN_GRACE);
   useEffect(() => {
     if (hidden) {
@@ -307,10 +352,14 @@ export function useLiveStream(url: string): { state: LiveState; link: Stream } {
       return;
     }
     const ctl = new AbortController();
-    void follow(url, { onEvent: dispatch, onStream: setLink }, ctl.signal);
+    const onEvent = (ev: SSEvent) => {
+      setBusy(true);
+      dispatch(ev);
+    };
+    void follow(url, { onEvent, onStream: setLink }, ctl.signal);
     return () => ctl.abort();
   }, [url, hidden]);
-  return { state, link };
+  return { state, link, busy };
 }
 
 /** useNow is the time, updated every ms. */

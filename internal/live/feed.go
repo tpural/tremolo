@@ -345,29 +345,41 @@ func str(v any) string {
 	return string(b)
 }
 
-// clean makes an untrusted value safe to show as one line of text: invalid
-// UTF-8, control characters and those that reorder text (bidi overrides)
-// are replaced, new lines become ⏎, and it's cut to max characters.
+// clean makes an untrusted value safe to show as one line of text. Control
+// characters, bytes that aren't UTF-8, and characters that are invisible or
+// reorder text (bidi overrides, zero-width ones) are written as visible
+// escapes such as \x1b, \n or \u202e, and it's cut to about max characters.
 func clean(s string, max int) string {
 	if s == "" {
 		return ""
 	}
 	var b strings.Builder
 	n := 0
-	for _, r := range strings.ToValidUTF8(s, "\uFFFD") {
-		if n == max {
+	for i, r := range s {
+		if n >= max {
 			b.WriteString("…")
 			break
 		}
+		var esc string
 		switch {
+		case r == utf8.RuneError && !strings.HasPrefix(s[i:], "\uFFFD"):
+			esc = fmt.Sprintf("\\x%02x", s[i])
 		case r == '\n':
-			r = '⏎'
+			esc = `\n`
+		case r == '\r':
+			esc = `\r`
 		case r == '\t':
-			r = ' '
-		case r < 0x20, r >= 0x7f && r < 0xa0, r == 0x2028, r == 0x2029,
-			r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069, r == 0x200e, r == 0x200f, r == 0x061c,
-			r == 0xfeff, r == utf8.RuneError:
-			r = '\uFFFD'
+			esc = `\t`
+		case r < 0x20, r == 0x7f:
+			esc = fmt.Sprintf("\\x%02x", r)
+		case r > 0x7f && r < 0xa0, r == 0x061c, r >= 0x200b && r <= 0x200f, r >= 0x2028 && r <= 0x202e,
+			r >= 0x2060 && r <= 0x2069, r == 0xfeff:
+			esc = fmt.Sprintf("\\u%04x", r)
+		}
+		if esc != "" {
+			b.WriteString(esc)
+			n += len(esc)
+			continue
 		}
 		b.WriteRune(r)
 		n++

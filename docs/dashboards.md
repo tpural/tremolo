@@ -262,7 +262,8 @@ llama-swap) and `--llm-model` are set (`summaries.url` and `summaries.model` in 
 A `live` panel shows what's happening now, as log lines arrive: who is connected (lines tied
 together by a field such as a session id, opened by one kind of line and closed by another), with
 how long each has been connected and how long it's been quiet, beside a feed of the newest lines.
-New ones light up briefly; pointing at the panel, or focusing it, pauses it, and Pause holds it.
+New ones light up briefly; pointing at the panel, focusing it or scrolling a list away from its
+newest items pauses it (with a button to jump back), and Pause holds it.
 
 ```yaml
       - title: Connected now
@@ -299,12 +300,13 @@ The browser names the dashboard and the panel, and tremolo follows the panel's o
 can stream anything else through it, and an assistant token's scope narrows it as it does every
 log query. Everyone watching the same query shares one tail of VictoriaLogs, which keeps up to 200
 connections and the newest 100 lines for whoever opens the page next. Only the fields the panel
-shows are sent, each cut to 300 characters, with control characters and those that reorder text
-replaced, and they're always drawn as text. At most 50 lines a second are sent; past that the panel
+shows are sent, each cut to 300 characters, with control characters, bytes that aren't UTF-8 and
+characters that are invisible or reorder text written as escapes such as `\x1b` or `\u202e`, and
+they're always drawn as text. At most 50 lines a second are sent; past that the panel
 says how many it skipped, though connections still follow every line.
 
 Streams are limited to 64 at once, 4 per person or token, 16 for all guests together and 2 per guest
-address. A stream ends after 30 minutes and the browser opens it again, which checks its sign-in
+address. Raw tails (`/api/logs/tail`, the Logs page's Live) count against the same limits. A stream ends after 30 minutes and the browser opens it again, which checks its sign-in
 again; it reconnects on its own, backing off, when the connection drops, and closes when its tab has
 been hidden for a minute.
 
