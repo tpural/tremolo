@@ -32,7 +32,7 @@ import { api, can, type Role } from "../lib/api";
 import { useAlerts, useDashboards, useFrontendApps, useHosts, useMe, useRange, useRunbookProposals, useTheme, useVersion } from "../lib/hooks";
 import { setPaused, isPaused } from "../lib/live";
 import type { JumpItem } from "../lib/palette";
-import { LONG, RANGES, usesRange } from "../lib/time";
+import { lastWords, LONG, RANGES, usesRange } from "../lib/time";
 import { Palette, SHORTCUT, usePaletteKey } from "./Palette";
 import { Refresh } from "./Refresh";
 import { ThemeContext } from "./theme";
@@ -424,6 +424,7 @@ function App() {
                             type="button"
                             onClick={() => range.set(r.label)}
                             aria-pressed={range.label === r.label}
+                            title={`Show the ${lastWords(r.label)}`}
                             className={seg.item}
                           >
                             {r.label}
