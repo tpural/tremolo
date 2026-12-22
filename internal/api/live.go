@@ -69,7 +69,7 @@ func liveRoutes(mux *http.ServeMux, opts Options, hub *live.Hub) {
 			apiError(w, http.StatusNotFound, "live panels need log storage")
 			return
 		}
-		d, ok := opts.Dashboards.Get(r.PathValue("id"))
+		d, ok := visibleDashboard(r, opts, r.PathValue("id"))
 		p, found := d.LivePanel(r.PathValue("panel"))
 		if !ok || !found {
 			apiError(w, http.StatusNotFound, "no such live panel")

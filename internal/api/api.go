@@ -137,9 +137,15 @@ func New(opts Options) http.Handler {
 	mux.HandleFunc("GET /api/metrics/label/{name}/values", func(w http.ResponseWriter, r *http.Request) {
 		proxy(opts.MetricsURL, "/api/v1/label/"+url.PathEscape(r.PathValue("name"))+"/values", users.Metrics, opts).ServeHTTP(w, r)
 	})
+	hub := newLive(opts)
 	for name, p := range logsPaths {
-		mux.Handle("GET /api/logs/"+name, proxy(opts.LogsURL, p, users.Logs, opts))
+		h := proxy(opts.LogsURL, p, users.Logs, opts)
+		if name == "tail" {
+			h = capTail(opts, hub, h)
+		}
+		mux.Handle("GET /api/logs/"+name, h)
 	}
+	panelRoutes(mux, opts)
 	if opts.TracesURL != nil {
 		for name, p := range tracesPaths {
 			h := proxy(opts.TracesURL, p, users.Traces, opts)
@@ -170,7 +176,7 @@ func New(opts Options) http.Handler {
 	}
 	geoRoutes(mux, opts)
 	summaryRoutes(mux, opts)
-	liveRoutes(mux, opts, newLive(opts))
+	liveRoutes(mux, opts, hub)
 	if opts.Frontend != nil {
 		frontendRoutes(mux, opts)
 	}
@@ -346,7 +352,7 @@ func New(opts Options) http.Handler {
 		writeJSON(w, list)
 	})
 	mux.HandleFunc("GET /api/dashboards/{id}", func(w http.ResponseWriter, r *http.Request) {
-		d, ok := opts.Dashboards.Get(r.PathValue("id"))
+		d, ok := visibleDashboard(r, opts, r.PathValue("id"))
 		if !ok {
 			apiError(w, http.StatusNotFound, "no such dashboard")
 			return

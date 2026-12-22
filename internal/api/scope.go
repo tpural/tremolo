@@ -121,6 +121,9 @@ func init() {
 	for name := range tracesPaths {
 		policy["GET /api/traces/"+name] = tracesRead
 	}
+	for name, p := range panelPaths {
+		policy["GET /api/dashboards/{id}/"+name] = "read:" + p.signal
+	}
 }
 
 // allowed reports whether s may use the route with pattern.

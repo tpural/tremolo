@@ -131,6 +131,8 @@ The UI uses the same API you can script against, with an [API token](users.md#ap
 | `GET /api/hosts`, `/api/hosts/{name}/pods` | hosts with their state; pods on a Kubernetes node |
 | `PUT` / `DELETE /api/hosts/{name}/maintenance` | start or end a maintenance window |
 | `GET /api/dashboards`, `/api/dashboards/{id}` | dashboards |
+| `GET /api/dashboards/{id}/metrics/query`, `query_range`, `/logs/query`, `hits` | a panel's query, only if `query` is one of the dashboard's panels' queries as filled in by the server from `var-NAME` and `range` (seconds); what guests use |
+| `GET /api/dashboards/{id}/live/{panel}` | a live panel's server-sent events |
 | `GET /api/alerts` | firing and pending alerts, rules, silences and channels |
 | `GET /api/alerts/history?q=&rule=&before=` | resolved alerts, newest first, with their timelines |
 | `POST /api/alerts/ack`, `take`, `forward`, `note` (`{"id", "to", "note"}`) | triage |

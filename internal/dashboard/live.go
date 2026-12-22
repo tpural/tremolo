@@ -160,6 +160,18 @@ func checkLive(p *Panel) []error {
 // panelsOfType are the panels of a type, wherever they are on the dashboard.
 func (d Dashboard) panelsOfType(typ string) iter.Seq[Panel] {
 	return func(yield func(Panel) bool) {
+		for p := range d.AllPanels() {
+			if p.Type == typ && !yield(p) {
+				return
+			}
+		}
+	}
+}
+
+// AllPanels are every panel of the dashboard: its own, its sections' and its
+// detail page's.
+func (d Dashboard) AllPanels() iter.Seq[Panel] {
+	return func(yield func(Panel) bool) {
 		pages := [][]Panel{d.Panels}
 		sections := d.Sections
 		if d.Detail != nil {
@@ -171,7 +183,7 @@ func (d Dashboard) panelsOfType(typ string) iter.Seq[Panel] {
 		}
 		for _, panels := range pages {
 			for _, p := range panels {
-				if p.Type == typ && !yield(p) {
+				if !yield(p) {
 					return
 				}
 			}

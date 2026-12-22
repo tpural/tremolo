@@ -195,6 +195,32 @@ func (h *Hub) Subscribe(src Source, quotas ...Quota) (*Sub, error) {
 	return s, nil
 }
 
+// Hold counts a stream that isn't a feed's, such as a raw log tail, against
+// the same limits: the total and each quota. Call release when it ends.
+func (h *Hub) Hold(quotas ...Quota) (release func(), err error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.closed {
+		return nil, ErrClosed
+	}
+	if h.total >= h.lim.Streams {
+		return nil, BusyError{"too many live streams are open; try again in a minute"}
+	}
+	for _, q := range quotas {
+		if h.counts[q.Key] >= q.Max {
+			return nil, BusyError{q.Busy}
+		}
+	}
+	h.total++
+	keys := make([]string, len(quotas))
+	for i, q := range quotas {
+		h.counts[q.Key]++
+		keys[i] = q.Key
+	}
+	var once sync.Once
+	return func() { once.Do(func() { h.release(keys) }) }, nil
+}
+
 func (h *Hub) release(keys []string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
