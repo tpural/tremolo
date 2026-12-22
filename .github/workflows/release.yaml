@@ -61,6 +61,12 @@ jobs:
         run: |
           make chart VERSION="$VERSION"
           echo "$TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # GHCR sometimes fails to tag a manifest it has just taken; a release
+          # can't be re-run once tagged, so try a few times before giving up.
           for chart in tremolo tremolo-kubernetes-collector; do
-            helm push "dist/$chart-$VERSION.tgz" "oci://ghcr.io/$GITHUB_REPOSITORY_OWNER/charts"
+            for try in 1 2 3 4 5; do
+              helm push "dist/$chart-$VERSION.tgz" "oci://ghcr.io/$GITHUB_REPOSITORY_OWNER/charts" && break
+              [ "$try" = 5 ] && exit 1
+              sleep $((try * 10))
+            done
           done
