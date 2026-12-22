@@ -49,6 +49,13 @@ describe("clusters", () => {
     const rows = [{ a: "x", b: "y", g: "G", w: "7" }, { a: "x", b: "z", g: "G", w: "lots" }];
     expect(clusters(rows, f)[0].links.map((l) => l.weight)).toEqual([1, 0]);
   });
+
+  it("keeps the biggest total given, and never less than what is drawn", () => {
+    const rows = [{ a: "x", b: "y", g: "G", t: "9" }, { a: "y", b: "z", g: "G", t: "12" }, { a: "1", b: "2", g: "H", t: "odd" }];
+    const got = clusters(rows, { ...f, total: "t" });
+    expect(got.map((c) => [c.name, c.total])).toEqual([["G", 12], ["H", 2]]);
+    expect(clusters(rows, f)[0].total).toBe(3);
+  });
 });
 
 describe("ring", () => {

@@ -431,6 +431,8 @@ export interface GraphFields {
   note?: string;
   label?: string;
   weight?: string;
+  /** How many things the whole group has, when the lines shown are only some of it (e.g. a time range). */
+  total?: string;
   countries?: boolean;
 }
 

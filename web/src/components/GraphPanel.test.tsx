@@ -63,6 +63,17 @@ describe("a big cluster", () => {
     expect(withPlaces.indexOf("France")).toBeLessThan(withPlaces.indexOf("Unknown"));
   });
 
+  it("says how many more the group has outside the time range", () => {
+    const [part] = clusters([{ a: "198.51.100.7", b: "203.0.113.9", g: "Pair", t: "131" }], { from: "a", to: "b", group: "g", total: "t" });
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <ClusterView cluster={part} countries={false} />
+      </MemoryRouter>,
+    );
+    expect(html).toContain("+ 129 earlier");
+    expect(renderToStaticMarkup(<MemoryRouter><ClusterView cluster={cluster} countries={false} /></MemoryRouter>)).not.toContain("earlier");
+  });
+
   it("offers nothing more when everything is drawn", () => {
     const small = renderToStaticMarkup(
       <MemoryRouter>

@@ -136,6 +136,9 @@ type GraphFields struct {
 	Label string `json:"label,omitempty"`
 	// Weight, from 0 to 1, makes a link's line thicker.
 	Weight string `json:"weight,omitempty"`
+	// Total is how many things the whole group has, for when the lines read
+	// are only some of it (such as those of a time range).
+	Total string `json:"total,omitempty"`
 	// Countries says that From and To are IP addresses, and names their countries.
 	Countries bool `json:"countries,omitempty"`
 }
@@ -406,7 +409,7 @@ func checkGraph(p *Panel) []error {
 			return []error{fmt.Errorf("panel %q: graph needs the log fields from, to and group", p.Title)}
 		}
 	}
-	for _, f := range []string{g.Note, g.Label, g.Weight} {
+	for _, f := range []string{g.Note, g.Label, g.Weight, g.Total} {
 		if f != "" && !fieldName.MatchString(f) {
 			return []error{fmt.Errorf("panel %q: graph: %q isn't a log field", p.Title, f)}
 		}
