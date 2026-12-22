@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anchor, duration, emptyVars, fillLink, formatValue, legend, substitute } from "./format";
+import { anchor, visible, duration, emptyVars, fillLink, formatValue, legend, substitute } from "./format";
 import { parseLogLines } from "./api";
 import { step } from "./time";
 
@@ -171,5 +171,21 @@ describe("anchor", () => {
     expect(anchor({ title: "Where they come from" })).toBe("s-where-they-come-from");
     expect(anchor({ title: "Café & <b>bar</b>" })).toBe("s-cafe-b-bar-b");
     expect(anchor({ title: "???" })).toBe("s-section");
+  });
+});
+
+describe("visible", () => {
+  it("shows terminal controls as escapes", () => {
+    expect(visible("\u001b[31mred\u001b[0m")).toBe("\\x1b[31mred\\x1b[0m");
+    expect(visible("a\u0000b\u007fc\u009bd")).toBe("a\\x00b\\x7fc\\x9bd");
+  });
+  it("shows reordering and invisible characters", () => {
+    expect(visible("file\u202egnp.exe")).toBe("file\\u202egnp.exe");
+    expect(visible("ro\u200bot\ufeff")).toBe("ro\\u200bot\\ufeff");
+  });
+  it("keeps tabs, newlines and ordinary text, and shows a lone carriage return", () => {
+    expect(visible("a\tb\r\nc")).toBe("a\tb\nc");
+    expect(visible("50%\rdone")).toBe("50%\\rdone");
+    expect(visible("ls -la /tmp ü 日本")).toBe("ls -la /tmp ü 日本");
   });
 });

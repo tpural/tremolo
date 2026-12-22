@@ -28,3 +28,10 @@ describe("Value", () => {
     expect(draw({ format: "badge", highlight: ["Human"] }, { f: "Bot" })).not.toContain("text-accent");
   });
 });
+
+describe("Value with control characters", () => {
+  it("shows an escape sequence or a right-to-left override instead of acting on it", () => {
+    expect(draw({}, { f: "\u001b[2J\u202eevil" })).toBe("\\x1b[2J\\u202eevil");
+    expect(draw({ format: "badge" }, { f: "ro\u200bot" })).toContain("ro\\u200bot");
+  });
+});

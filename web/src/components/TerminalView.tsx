@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { LogEntry, TerminalFields } from "../lib/api";
-import { duration, pause } from "../lib/format";
+import { duration, pause, visible } from "../lib/format";
 
 // Outputs longer than this many lines start folded.
 const FOLD = 12;
@@ -57,12 +57,12 @@ function day(iso: string | undefined) {
 }
 
 function Output({ text }: { text: string }) {
-  const lines = text.split("\n");
+  const lines = visible(text).split("\n");
   const long = lines.length > FOLD + 2;
   const [open, setOpen] = useState(!long);
   return (
     <>
-      <pre className="m-0 whitespace-pre-wrap break-words font-mono text-fg/80">{open ? text : lines.slice(0, FOLD).join("\n")}</pre>
+      <pre className="m-0 whitespace-pre-wrap break-words font-mono text-fg/80">{(open ? lines : lines.slice(0, FOLD)).join("\n")}</pre>
       {long && (
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-muted underline-offset-2 hover:text-fg hover:underline">
           {open ? "show less" : `… ${lines.length - FOLD} more lines`}
@@ -137,7 +137,7 @@ function Lines({ lines, fields }: { lines: LogEntry[]; fields: TerminalFields })
         if (command === undefined) {
           return (
             <div key={i} className={`flex gap-3 ${/^(warn|error|fatal)/i.test(e.severity_text ?? "") ? "font-semibold text-warn-ink" : "text-muted"}`}>
-              <span className="min-w-0 flex-1 whitespace-pre-wrap break-words"># {e._msg}</span>
+              <span className="min-w-0 flex-1 whitespace-pre-wrap break-words"># {visible(e._msg ?? "")}</span>
               {time}
             </div>
           );
@@ -148,10 +148,10 @@ function Lines({ lines, fields }: { lines: LogEntry[]; fields: TerminalFields })
           <div key={i} className="mt-1.5 first:mt-0">
             <div className="flex flex-wrap items-baseline gap-x-3">
               <span className="min-w-0 flex-[1_1_16rem] whitespace-pre-wrap break-words">
-                <span className="text-good-ink">{e[fields.prompt] ?? "$"}</span> <span className="font-semibold text-fg">{command}</span>
+                <span className="text-good-ink">{visible(e[fields.prompt] ?? "$")}</span> <span className="font-semibold text-fg">{visible(command)}</span>
               </span>
               <span className="ml-auto flex min-w-0 max-w-full items-baseline gap-2 text-[11px]">
-                {note && <span className="min-w-0 break-words text-accent">{note}</span>}
+                {note && <span className="min-w-0 break-words text-accent">{visible(note)}</span>}
                 {gaps[i] !== undefined && (
                   <span className="shrink-0 text-muted tabular-nums" title="Time since the command before it finished">
                     {pause(gaps[i])}

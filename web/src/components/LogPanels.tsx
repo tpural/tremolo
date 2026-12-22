@@ -4,7 +4,7 @@ import { useContext, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api, type Column, type LogEntry, type Panel as PanelSpec } from "../lib/api";
 import { countryName } from "../lib/countries";
-import { agoWords, fillLink, formatValue } from "../lib/format";
+import { agoWords, fillLink, formatValue, visible } from "../lib/format";
 import { useKeep } from "../lib/hooks";
 import { nextSort, numeric, sortRows, type Sort } from "../lib/tables";
 import { bucket, perBucket, RANGES, lastWords } from "../lib/time";
@@ -69,7 +69,7 @@ export function Value({ column: c, row, countries }: { column: Column; row: LogE
   if (v === undefined || v === "") return <span className="text-muted">–</span>;
   if (c.format === "country") return <>{countries ? countryName(countries[v] ?? "") : "…"}</>;
   if (c.format === "badge") {
-    return <span className={`inline-block max-w-full rounded-md ${v.length < 24 ? "whitespace-nowrap" : ""} px-1.5 py-0.5 text-xs font-medium ${c.highlight?.includes(v) ? badgeTone.info : badgeTone.neutral}`}>{v}</span>;
+    return <span className={`inline-block max-w-full rounded-md ${v.length < 24 ? "whitespace-nowrap" : ""} px-1.5 py-0.5 text-xs font-medium ${c.highlight?.includes(v) ? badgeTone.info : badgeTone.neutral}`}>{visible(v)}</span>;
   }
   if (c.format === "time") {
     if (Number.isNaN(Date.parse(v)) || Date.parse(v) <= 0) return <span className="text-muted">–</span>;
@@ -80,7 +80,7 @@ export function Value({ column: c, row, countries }: { column: Column; row: LogE
     );
   }
   if (isNumber(c)) return <>{Number.isNaN(Number(v)) ? v : formatValue(Number(v), c.format)}</>;
-  return <>{v}</>;
+  return <>{visible(v)}</>;
 }
 
 /** CopyIcon is a small button that copies text, and says so. */

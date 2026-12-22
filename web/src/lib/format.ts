@@ -143,3 +143,18 @@ export function anchor(section: { id?: string; title: string }): string {
     .replace(/^-+|-+$/g, "");
   return `s-${slug || "section"}`;
 }
+
+/**
+ * visible makes characters that hide or rewrite text show as escapes, for
+ * text an attacker may have written: terminal controls such as ESC become
+ * "\x1b", and right-to-left overrides and zero-width characters become
+ * "\u202e" and the like, so a command can't recolor, reorder or hide what's
+ * drawn beside it. Tabs and newlines stay; a lone carriage return shows as "\r".
+ * Copying a value copies the original, not this.
+ */
+export function visible(text: string): string {
+  return text
+    .replace(/\r\n/g, "\n")
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, (c) => (c === "\r" ? "\\r" : `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`))
+    .replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
