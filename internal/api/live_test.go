@@ -100,14 +100,13 @@ func (u *liveUpstream) reset() {
 }
 
 type liveEnv struct {
-	up       *liveUpstream
-	lan      *httptest.Server
-	public   *httptest.Server
-	done     chan struct{}
-	session  string // a viewer's
-	scoped   string // a token that may read some logs
-	noLogs   string // a token that may read no logs
-	hostOnly *users.Scope
+	up      *liveUpstream
+	lan     *httptest.Server
+	public  *httptest.Server
+	done    chan struct{}
+	session string // a viewer's
+	scoped  string // a token that may read some logs
+	noLogs  string // a token that may read no logs
 }
 
 func newLiveEnv(t *testing.T, lim LiveLimits) *liveEnv {

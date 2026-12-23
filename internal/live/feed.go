@@ -238,7 +238,7 @@ func (f *feed) ingest(raw []byte, now time.Time) {
 		t = now
 	}
 	h := fnv.New64a()
-	h.Write(raw)
+	_, _ = h.Write(raw) // a hash never fails to write
 	sum := h.Sum64()
 
 	f.mu.Lock()
@@ -266,11 +266,12 @@ func (f *feed) ingest(raw []byte, now time.Time) {
 	if over := len(f.ring) - f.hub.lim.Feed; over > 0 {
 		f.ring = slices.Delete(f.ring, 0, over)
 	}
-	if t.Before(f.began.Add(-historySlack)) {
+	switch {
+	case t.Before(f.began.Add(-historySlack)):
 		f.reset = true
-	} else if len(f.pending) < f.hub.lim.LinesPerFlush {
+	case len(f.pending) < f.hub.lim.LinesPerFlush:
 		f.pending = append(f.pending, line)
-	} else {
+	default:
 		f.dropped++
 	}
 	f.track(line, now)
@@ -391,7 +392,7 @@ func (f *feed) fetch(ctx context.Context) {
 		f.opened = time.Time{}
 		f.mu.Unlock()
 		f.setStatus("reconnecting")
-		wait := backoff/2 + rand.N(backoff/2+1)
+		wait := backoff/2 + rand.N(backoff/2+1) //nolint:gosec // jitter, not a secret
 		backoff = min(2*backoff, 30*time.Second)
 		select {
 		case <-ctx.Done():
@@ -435,7 +436,7 @@ func (f *feed) get(ctx context.Context, path string, q map[string]string) (*http
 	}
 	if res.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(res.Body, 512))
-		res.Body.Close()
+		_ = res.Body.Close()
 		err := fmt.Errorf("%s: %s: %s", path, res.Status, strings.TrimSpace(string(body)))
 		if path == tailPath && (res.StatusCode == http.StatusBadRequest || res.StatusCode == http.StatusNotFound) {
 			err = fmt.Errorf("%w: %w", errNoTail, err)
@@ -484,7 +485,7 @@ func (f *feed) poll(ctx context.Context) error {
 			return err
 		}
 		err = f.read(res.Body)
-		res.Body.Close()
+		_ = res.Body.Close()
 		if err != nil && !errors.Is(err, io.EOF) {
 			return err
 		}
