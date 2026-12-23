@@ -2,9 +2,10 @@ import { useQueries } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import type { CSSProperties } from "react";
 import { Link, useLocation } from "react-router";
-import { api, type Check, type Panel as PanelSpec } from "../lib/api";
+import { api, type Check, type Panel as PanelSpec, type PanelScope } from "../lib/api";
 import { agoWords, builtins, outOfBounds, substitute } from "../lib/format";
 import { useKeep } from "../lib/hooks";
+import { usePanelScope } from "../lib/panelScope";
 import { callout, message } from "./ui";
 
 const LINES = 500;
@@ -15,25 +16,26 @@ interface Result {
   latest?: { time?: string; text?: string };
 }
 
-async function run(check: Check, query: string, rangeSeconds: number, signal: AbortSignal): Promise<Result> {
+async function run(check: Check, query: string, rangeSeconds: number, signal: AbortSignal, scope?: PanelScope): Promise<Result> {
   if (check.source !== "logs") {
-    const v = Number((await api.instant(query, undefined, signal))[0]?.value[1] ?? 0);
+    const v = Number((await api.instant(query, undefined, signal, scope))[0]?.value[1] ?? 0);
     return { value: Number.isNaN(v) ? 0 : v };
   }
   const end = Math.floor(Date.now() / 1000);
-  const lines = await api.logs(query, end - rangeSeconds, end, LINES, signal);
+  const lines = await api.logs(query, end - rangeSeconds, end, LINES, signal, scope);
   return { value: lines.length, latest: lines[0] && { time: lines[0]._time, text: lines[0]._msg } };
 }
 
 /** StatusPanel says what's wrong, loudly, or in one quiet line that nothing is. */
 export function StatusPanel({ panel, vars, rangeSeconds, style }: { panel: PanelSpec; vars: Record<string, string>; rangeSeconds: number; style: CSSProperties }) {
   const checks = panel.checks ?? [];
+  const scope = usePanelScope();
   const results = useQueries({
     queries: checks.map((c) => {
       const query = substitute(c.query, { ...builtins(rangeSeconds), ...vars });
       return {
         queryKey: ["check", c.source, query, rangeSeconds],
-        queryFn: ({ signal }: { signal: AbortSignal }) => run(c, query, rangeSeconds, signal),
+        queryFn: ({ signal }: { signal: AbortSignal }) => run(c, query, rangeSeconds, signal, scope),
         refetchInterval: 30_000,
       };
     }),

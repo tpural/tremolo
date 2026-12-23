@@ -3,13 +3,15 @@ import { Maximize2, Minimize2 } from "lucide-react";
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { api, type LogEntry, type Panel as PanelSpec } from "../lib/api";
 import { builtins, emptyVars, fillLink, formatValue, legend, substitute } from "../lib/format";
-import { useKeep } from "../lib/hooks";
+import { useKeep, useMe } from "../lib/hooks";
+import { PanelScopeContext, usePanelScope } from "../lib/panelScope";
 import { step } from "../lib/time";
 import { ExpandedContext, ThemeContext } from "./theme";
 import { Narrower } from "./ui";
 import { LogBars, LogStats, LogTable } from "./LogPanels";
 import { GraphPanel } from "./GraphPanel";
 import { LogList } from "./LogList";
+import { LivePanel } from "./LivePanel";
 import { SummaryPanel } from "./SummaryPanel";
 import { StatusPanel } from "./StatusPanel";
 import { TerminalView } from "./TerminalView";
@@ -33,8 +35,18 @@ export function Panel({ dashboard = "", panel, vars, rangeSeconds }: Props) {
   const query = substitute(panel.query, { ...builtins(rangeSeconds), ...vars });
   const missing = emptyVars(panel.query, vars);
   const span = { gridColumn: `span ${panel.width} / span ${panel.width}` };
-  if (panel.type === "status") return <StatusPanel panel={panel} vars={vars} rangeSeconds={rangeSeconds} style={span} />;
-  return <Framed dashboard={dashboard} panel={panel} vars={vars} rangeSeconds={rangeSeconds} query={query} missing={missing} span={span} />;
+  // A guest's reads go through the dashboard, which runs only its panels' queries.
+  const guest = useMe().data?.role === "guest";
+  const scope = guest && dashboard ? { dashboard, vars, rangeSeconds } : undefined;
+  return (
+    <PanelScopeContext value={scope}>
+      {panel.type === "status" ? (
+        <StatusPanel panel={panel} vars={vars} rangeSeconds={rangeSeconds} style={span} />
+      ) : (
+        <Framed dashboard={dashboard} panel={panel} vars={vars} rangeSeconds={rangeSeconds} query={query} missing={missing} span={span} />
+      )}
+    </PanelScopeContext>
+  );
 }
 
 /** Framed is a panel's box: its title, a line of help, a button to fill the screen with it, and what it shows. */
@@ -139,6 +151,7 @@ function Framed({
               {!fromLogs && panel.type === "stat" && <StatPanel panel={panel} query={query} />}
               {!fromLogs && panel.type === "table" && <TablePanel panel={panel} query={query} />}
               {panel.type === "logs" && <LogsPanel query={query} rangeSeconds={rangeSeconds} link={panel.link} empty={panel.empty} />}
+              {panel.type === "live" && <LivePanel dashboard={dashboard} panel={panel} vars={vars} />}
               {panel.type === "summary" && <SummaryPanel dashboard={dashboard} title={panel.title} vars={vars} rangeSeconds={rangeSeconds} />}
               {panel.type === "countries" && (
                 <Suspense fallback={<div className="h-72 animate-pulse rounded-lg bg-panel-2" />}>
@@ -211,12 +224,13 @@ export function Empty({ text }: { text?: string }) {
 
 function TimeSeriesPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {
   const theme = useContext(ThemeContext);
+  const scope = usePanelScope();
   const st = step(rangeSeconds);
   const q = useQuery({
     queryKey: ["range", query, rangeSeconds],
     queryFn: ({ signal }) => {
       const end = Math.floor(Date.now() / 1000 / st) * st;
-      return api.range(query, end - rangeSeconds, end, st, signal);
+      return api.range(query, end - rangeSeconds, end, st, signal, scope);
     },
     refetchInterval: REFRESH,
     placeholderData: (prev) => prev,
@@ -245,9 +259,10 @@ function statColor(v: number, panel: PanelSpec) {
 }
 
 function StatPanel({ panel, query }: { panel: PanelSpec; query: string }) {
+  const scope = usePanelScope();
   const q = useQuery({
     queryKey: ["instant", query],
-    queryFn: ({ signal }) => api.instant(query, undefined, signal),
+    queryFn: ({ signal }) => api.instant(query, undefined, signal, scope),
     refetchInterval: REFRESH,
     placeholderData: (prev) => prev,
   });
@@ -270,9 +285,10 @@ function StatPanel({ panel, query }: { panel: PanelSpec; query: string }) {
 }
 
 function TablePanel({ panel, query }: { panel: PanelSpec; query: string }) {
+  const scope = usePanelScope();
   const q = useQuery({
     queryKey: ["instant", query],
-    queryFn: ({ signal }) => api.instant(query, undefined, signal),
+    queryFn: ({ signal }) => api.instant(query, undefined, signal, scope),
     refetchInterval: REFRESH,
     placeholderData: (prev) => prev,
   });
@@ -303,11 +319,12 @@ function TablePanel({ panel, query }: { panel: PanelSpec; query: string }) {
 
 function LogsPanel({ query, rangeSeconds, link, empty }: { query: string; rangeSeconds: number; link?: string; empty?: string }) {
   const keep = useKeep();
+  const scope = usePanelScope();
   const q = useQuery({
     queryKey: ["logs", query, rangeSeconds],
     queryFn: ({ signal }) => {
       const end = Math.floor(Date.now() / 1000);
-      return api.logs(query, end - rangeSeconds, end, 200, signal);
+      return api.logs(query, end - rangeSeconds, end, 200, signal, scope);
     },
     refetchInterval: REFRESH,
     placeholderData: (prev) => prev,
@@ -323,11 +340,12 @@ function LogsPanel({ query, rangeSeconds, link, empty }: { query: string; rangeS
 }
 
 function TerminalPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {
+  const scope = usePanelScope();
   const q = useQuery({
     queryKey: ["logs", query, rangeSeconds, TERMINAL_LINES],
     queryFn: ({ signal }) => {
       const end = Math.floor(Date.now() / 1000);
-      return api.logs(query, end - rangeSeconds, end, TERMINAL_LINES, signal);
+      return api.logs(query, end - rangeSeconds, end, TERMINAL_LINES, signal, scope);
     },
     refetchInterval: REFRESH,
     placeholderData: (prev) => prev,

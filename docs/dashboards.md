@@ -28,10 +28,10 @@ dashboards:
 
 | Panel key | Meaning |
 |---|---|
-| `type` | `timeseries` (default), `stat`, `table`, `logs`, `terminal`, `countries`, `graph`, `summary` or `status` |
+| `type` | `timeseries` (default), `stat`, `table`, `logs`, `terminal`, `countries`, `graph`, `summary`, `status` or `live` |
 | `help` | A line of text under the title |
 | `empty` | What to say instead of "No data" |
-| `query` | MetricsQL/PromQL, or LogsQL for `logs`, `terminal`, `countries`, `graph` and `summary` panels and with `source: logs`. Variables such as `$host` are filled in (see below). |
+| `query` | MetricsQL/PromQL, or LogsQL for `logs`, `terminal`, `countries`, `graph`, `summary` and `live` panels and with `source: logs`. Variables such as `$host` are filled in (see below). |
 | `source` | For `timeseries`, `stat` and `table` panels: `metrics` (default) or `logs` (below) |
 | `columns` | With `source: logs`: the fields a `stat` or `table` shows (below) |
 | `checks` | For `status` panels: what to check, instead of `query` (below) |
@@ -44,7 +44,8 @@ dashboards:
 | `field` | For `countries` panels: the log field holding an IP address |
 | `graph` | For `graph` panels: the log fields to draw (below) |
 | `prompt` | For `summary` panels: what the reader wants to know |
-| `link` | For `logs`, `countries` and `graph` panels: an "open" link on each line (address, dot), built from its fields, e.g. `?session={session}`. It must start with `?` or `/` |
+| `live` | For `live` panels: how to read lines as they arrive (below) |
+| `link` | For `logs`, `countries`, `graph` and `live` panels: an "open" link on each line (address, dot), built from its fields, e.g. `?session={session}`. It must start with `?` or `/` |
 
 A dashboard with the same `id` as a built-in replaces it.
 
@@ -255,6 +256,59 @@ llama-swap) and `--llm-model` are set (`summaries.url` and `summaries.model` in 
   guests only see notes already written.
 - The lines can hold text written by attackers. The model has no tools and can only return the
   note, shown as plain text, but such text can still make a note wrong. Check it against the lines.
+
+## Live panels
+
+A `live` panel shows what's happening now, as log lines arrive: who is connected (lines tied
+together by a field such as a session id, opened by one kind of line and closed by another), with
+how long each has been connected and how long it's been quiet, beside a feed of the newest lines.
+New ones light up briefly; pointing at the panel, focusing it or scrolling a list away from its
+newest items pauses it (with a button to jump back), and Pause holds it.
+
+```yaml
+      - title: Connected now
+        type: live
+        width: 12
+        query: 'service.name:=ssh-sensor type:in(session_start, session_end, command)'
+        link: "?session={session}"   # optional: opens a connection, or a feed line's
+        empty: Nobody is connected.
+        live:
+          key: session               # the field that ties lines into one connection
+          type: type                 # optional: the field saying what a line is
+          start: session_start       # optional: its value on the line that opens one
+          end: session_end           # optional: and on the line that closes one
+          idle: 10m                  # a connection quiet this long is gone (default 10m)
+          window: 1h                 # how far back to look on opening (default 1h, at most 24h)
+          columns:                   # shown for each connection: the newest value of each field
+            - {field: src_ip, title: Address}
+            - {field: src_ip, title: Country, format: country}
+            - {field: line, title: Last command}
+          feed: [type, src_ip, line] # what each feed line shows (default _msg)
+```
+
+- Without `end`, connections end only by going quiet. A connection whose start line came before
+  the window shows "for over" the window.
+- The query should be a filter, optionally with pipes that change fields line by line, such as
+  `fields`, `copy` or `format`; e.g. `| format if (type:=exec) "<command>" as line` gives two kinds
+  of line one field to show. Queries VictoriaLogs can't tail (`stats`, `sort`, …) are polled every
+  few seconds instead.
+- Columns take the formats of table columns (`text`, `country`, `badge`, `time`, a unit) and
+  `link`; not `copy`.
+- Each live panel on a dashboard needs its own title. Variables work as in other panels.
+
+The browser names the dashboard and the panel, and tremolo follows the panel's own query: nobody
+can stream anything else through it, and an assistant token's scope narrows it as it does every
+log query. Everyone watching the same query shares one tail of VictoriaLogs, which keeps up to 200
+connections and the newest 100 lines for whoever opens the page next. Only the fields the panel
+shows are sent, each cut to 300 characters, and they're always drawn as text, with control
+characters and characters that are invisible or reorder text written as escapes such as `\x1b` or
+`\u202e`, as in every other panel. At most 50 lines a second are sent; past that the panel
+says how many it skipped, though connections still follow every line.
+
+Streams are limited to 64 at once, 4 per person or token, 16 for all guests together and 2 per guest
+address. Raw tails (`/api/logs/tail`, the Logs page's Live) count against the same limits. A stream ends after 30 minutes and the browser opens it again, which checks its sign-in
+again; it reconnects on its own, backing off, when the connection drops, and closes when its tab has
+been hidden for a minute.
 
 ## Terminal panels
 

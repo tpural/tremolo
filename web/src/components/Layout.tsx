@@ -42,14 +42,9 @@ function navClass({ isActive }: { isActive: boolean }) {
   return `flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${isActive ? "bg-panel-2 text-fg font-medium [&>svg]:text-accent" : "text-muted hover:bg-panel-2/60 hover:text-fg"}`;
 }
 
-/** guestPage reports whether a guest may open a page: hosts, logs, traces, agent runs, alerts, investigations, runbooks and dashboards. */
+/** guestPage reports whether a guest may open a page: only dashboards. The home page sends them to the first. */
 export function guestPage(pathname: string) {
-  return (
-    pathname === "/" ||
-    /^\/(hosts|d|traces|investigations|runbooks)\/[^/]+\/?$/.test(pathname) ||
-    /^\/agents\/runs(\/[^/]+)?\/?$/.test(pathname) ||
-    /^\/(logs|traces|alerts|investigations|runbooks)\/?$/.test(pathname)
-  );
+  return pathname === "/" || /^\/d\/[^/]+\/?$/.test(pathname);
 }
 
 /** viewerPage reports whether a viewer may open a page: the Observe pages, dashboards and their profile. */
@@ -67,6 +62,12 @@ export function pageFor(role: Role | undefined, pathname: string) {
   if (role === "guest") return guestPage(pathname);
   if (role === "viewer") return viewerPage(pathname);
   return true;
+}
+
+/** GuestHome sends a guest to the first dashboard: dashboards are all a guest sees. */
+function GuestHome({ first, loading }: { first?: string; loading: boolean }) {
+  if (first) return <Navigate to={`/d/${encodeURIComponent(first)}`} replace />;
+  return loading ? null : <p className="text-muted">There's nothing to see here yet.</p>;
 }
 
 /** Layout is the signed-in app: everything but signing in and ack links. */
@@ -154,7 +155,7 @@ function App() {
   // A dashboard can open with its own range, so ask for the list before the range.
   const range = useRange(dashboards.data?.find((d) => loc.pathname === `/d/${d.id}`)?.range);
   const version = useVersion();
-  const alerts = useAlerts(me.data?.role !== "viewer");
+  const alerts = useAlerts(me.data?.role !== "viewer" && !guest);
   // Info alerts stay on the Alerts page; only warn and page show in the nav.
   const firing = (alerts.data?.alerts ?? []).filter((a) => a.state === "firing" && !a.silenced && !a.acked && a.severity !== "info");
   const loud = firing.some((a) => a.severity === "page");
@@ -203,12 +204,13 @@ function App() {
   const openJump = useCallback(() => setJumping(true), []);
   const closeJump = useCallback(() => setJumping(false), []);
   usePaletteKey(openJump);
-  const hosts = useHosts(jumping);
   const role = me.data?.role;
+  // Guests see only dashboards, so the jump box offers them nothing else: no hosts, pages or log search.
+  const hosts = useHosts(jumping && role !== undefined && !guest);
   const jumpItems = useMemo(() => {
     const v = version.data;
     const pages: [string, string, boolean, string?][] = [
-      ["Hosts", "/", true, "overview nodes servers"],
+      ["Hosts", "/", !guest, "overview nodes servers"],
       ["Logs", "/logs", true, "search"],
       ["Traces", "/traces", Boolean(v?.traces), "spans"],
       ["Frontend", "/frontend", !guest && (frontend.data?.length ?? 0) > 0, "browser web vitals"],
@@ -231,7 +233,7 @@ function App() {
       .filter(([, to, show]) => show && pageFor(role, to))
       .map(([label, to, , keywords]) => ({ label, to: keep(to), group: "Pages", keywords }));
     for (const d of dashboards.data ?? []) items.push({ label: d.title, to: keep(`/d/${d.id}`), group: "Dashboards", hint: d.group, keywords: d.description });
-    for (const h of hosts.data ?? []) items.push({ label: h.name, to: keep(`/hosts/${encodeURIComponent(h.name)}`), group: "Hosts", hint: h.state });
+    for (const h of guest ? [] : (hosts.data ?? [])) items.push({ label: h.name, to: keep(`/hosts/${encodeURIComponent(h.name)}`), group: "Hosts", hint: h.state });
     items.push(
       { label: isPaused() ? "Resume auto-refresh" : "Pause auto-refresh", group: "Actions", run: () => setPaused(!isPaused()), keywords: "refresh live stop" },
       { label: `Theme: ${nextTheme}`, group: "Actions", run: () => theme.choose(nextTheme), keywords: "dark light system appearance" },
@@ -248,7 +250,7 @@ function App() {
     [],
   );
 
-  const observe = (
+  const observe = !guest && (
     <>
       <NavLink to={keep("/")} end className={navClass}>
         <Server className="size-4" /> Hosts
@@ -273,7 +275,7 @@ function App() {
       )}
     </>
   );
-  const respond = version.data?.alerts && me.data?.role !== "viewer" && (
+  const respond = version.data?.alerts && me.data?.role !== "viewer" && !guest && (
     <>
       <NavLink to="/alerts" className={navClass}>
         <Bell className="size-4" /> Alerts {badge}
@@ -340,7 +342,7 @@ function App() {
 
   return (
     <ThemeContext.Provider value={theme.effective}>
-      {jumping && <Palette items={jumpItems} onClose={closeJump} extra={searchLogs} />}
+      {jumping && <Palette items={jumpItems} onClose={closeJump} extra={guest ? undefined : searchLogs} />}
       <div className="flex min-h-dvh">
         <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col gap-4 overflow-y-auto border-r border-line bg-panel px-3 py-4 md:flex">
           <div className="flex items-center gap-2 px-3">
@@ -348,7 +350,7 @@ function App() {
             <span className="text-lg font-semibold tracking-tight">tremolo</span>
             {readOnly}
           </div>
-          <Section title="Observe">{observe}</Section>
+          {observe && <Section title="Observe">{observe}</Section>}
           {dashboardList}
           {respond && <Section title="Respond">{respond}</Section>}
           {configure}
@@ -470,7 +472,9 @@ function App() {
             </nav>
           </header>
           <main key={loc.pathname} className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 md:px-6">
-            {pageFor(me.data?.role, loc.pathname) ? (
+            {guest && loc.pathname === "/" ? (
+              <GuestHome first={dashboards.data?.[0]?.id} loading={dashboards.isLoading} />
+            ) : pageFor(me.data?.role, loc.pathname) ? (
               <Outlet />
             ) : (
               <NotFound>{guest ? "This page isn't part of the guest view." : "This page needs the editor role."}</NotFound>

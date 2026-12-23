@@ -6,6 +6,7 @@ import { api, type Panel as PanelSpec } from "../lib/api";
 import { bins, byCountry, type Address, type Country } from "../lib/countries";
 import { fillLink, formatValue } from "../lib/format";
 import { useKeep } from "../lib/hooks";
+import { usePanelScope } from "../lib/panelScope";
 import world from "../lib/world.json";
 import { Empty, Problem } from "./Panel";
 
@@ -24,6 +25,7 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} 
 
 export default function CountriesPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {
   const field = panel.field ?? "";
+  const scope = usePanelScope();
   const q = useQuery({
     queryKey: ["countries", query, field, rangeSeconds],
     queryFn: async ({ signal }) => {
@@ -34,6 +36,7 @@ export default function CountriesPanel({ panel, query, rangeSeconds }: { panel: 
         end,
         ROWS,
         signal,
+        scope,
       );
       const addresses: Address[] = rows.filter((r) => r[field]).map((r) => ({ ip: r[field], hits: Number(r.hits) }));
       const codes = addresses.length ? await api.countries(addresses.map((a) => a.ip), signal) : {};

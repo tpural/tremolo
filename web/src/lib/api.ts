@@ -436,9 +436,24 @@ export interface GraphFields {
   countries?: boolean;
 }
 
+/** How a live panel reads its log lines as they arrive. */
+export interface LiveFields {
+  /** The field that ties lines into one connection. */
+  key: string;
+  type?: string;
+  start?: string;
+  end?: string;
+  idle?: string;
+  window?: string;
+  /** Shown for each connection: the newest value of each field. */
+  columns?: Column[];
+  /** The fields each feed line shows (default _msg). */
+  feed?: string[];
+}
+
 export interface Panel {
   title: string;
-  type: "timeseries" | "stat" | "table" | "logs" | "terminal" | "countries" | "graph" | "summary" | "status";
+  type: "timeseries" | "stat" | "table" | "logs" | "terminal" | "countries" | "graph" | "summary" | "status" | "live";
   /** A line of text under the title. */
   help?: string;
   /** Shown instead of "No data". */
@@ -451,6 +466,7 @@ export interface Panel {
   field?: string;
   terminal?: TerminalFields;
   graph?: GraphFields;
+  live?: LiveFields;
   /** Logs panels: an "open" link per line, e.g. "?session={session}". */
   link?: string;
   query: string;
@@ -543,6 +559,25 @@ export interface Sample {
 }
 
 export type LogEntry = Record<string, string>;
+
+/**
+ * PanelScope says a read is a dashboard panel's. With it, the read goes to the
+ * dashboard's own route, which runs only its panels' queries, filled in by the
+ * server from these variables and range: the only reads a guest may make.
+ */
+export interface PanelScope {
+  dashboard: string;
+  vars: Record<string, string>;
+  rangeSeconds: number;
+}
+
+/** readURL is where a read of path (e.g. "logs/query") goes, raw or as a panel's. */
+export function readURL(path: string, params: Record<string, string>, scope?: PanelScope): string {
+  if (!scope) return `/api/${path}?${new URLSearchParams(params)}`;
+  const q = new URLSearchParams({ ...params, range: String(scope.rangeSeconds) });
+  for (const [k, v] of Object.entries(scope.vars)) q.set(`var-${k}`, v);
+  return `/api/dashboards/${encodeURIComponent(scope.dashboard)}/${path}?${q}`;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -763,19 +798,20 @@ export const api = {
     request<{ past: Past; runbook?: Runbook }>("POST", `/api/alerts/history/${entry}/fix`, { fix, runbook }),
   storage: (signal?: AbortSignal) => get<StorageReport>("/api/storage", undefined, signal),
 
-  async range(query: string, start: number, end: number, step: number, signal?: AbortSignal): Promise<Series[]> {
-    const r = await get<PromResponse<Series[]>>(
-      "/api/metrics/query_range",
-      { query, start: String(start), end: String(end), step: `${step}s` },
+  async range(query: string, start: number, end: number, step: number, signal?: AbortSignal, scope?: PanelScope): Promise<Series[]> {
+    const r = await request<PromResponse<Series[]>>(
+      "GET",
+      readURL("metrics/query_range", { query, start: String(start), end: String(end), step: `${step}s` }, scope),
+      undefined,
       signal,
     );
     return r.data.result;
   },
 
-  async instant(query: string, time?: number, signal?: AbortSignal): Promise<Sample[]> {
+  async instant(query: string, time?: number, signal?: AbortSignal, scope?: PanelScope): Promise<Sample[]> {
     const params: Record<string, string> = { query };
     if (time) params.time = String(time);
-    const r = await get<PromResponse<Sample[] | [number, string]>>("/api/metrics/query", params, signal);
+    const r = await request<PromResponse<Sample[] | [number, string]>>("GET", readURL("metrics/query", params, scope), undefined, signal);
     // Scalars come back as a bare [time, value] pair.
     if (r.data.resultType === "scalar") {
       return [{ metric: {}, value: r.data.result as [number, string] }];
@@ -783,27 +819,27 @@ export const api = {
     return r.data.result as Sample[];
   },
 
-  async logs(query: string, start: number, end: number, limit = 500, signal?: AbortSignal): Promise<LogEntry[]> {
-    const params = new URLSearchParams({ query, start: String(start), end: String(end), limit: String(limit) });
-    const res = await fetch(`/api/logs/query?${params}`, { signal });
+  async logs(query: string, start: number, end: number, limit = 500, signal?: AbortSignal, scope?: PanelScope): Promise<LogEntry[]> {
+    const params = { query, start: String(start), end: String(end), limit: String(limit) };
+    const res = await fetch(readURL("logs/query", params, scope), { signal });
     const text = await res.text();
     if (!res.ok) throw new ApiError(text || res.statusText, res.status);
     return parseLogLines(text).sort((a, b) => (a._time < b._time ? 1 : -1));
   },
 
   /** rows reads a query's results in the order it returns them, e.g. from a stats pipe. */
-  async rows(query: string, start: number, end: number, limit: number, signal?: AbortSignal): Promise<LogEntry[]> {
-    const params = new URLSearchParams({ query, start: String(start), end: String(end), limit: String(limit) });
-    const res = await fetch(`/api/logs/query?${params}`, { signal });
+  async rows(query: string, start: number, end: number, limit: number, signal?: AbortSignal, scope?: PanelScope): Promise<LogEntry[]> {
+    const params = { query, start: String(start), end: String(end), limit: String(limit) };
+    const res = await fetch(readURL("logs/query", params, scope), { signal });
     const text = await res.text();
     if (!res.ok) throw new ApiError(text || res.statusText, res.status);
     return parseLogLines(text);
   },
 
   /** hits counts matching lines per step, for a volume histogram. */
-  async hits(query: string, start: number, end: number, step: number, signal?: AbortSignal): Promise<{ t: number; n: number }[]> {
-    const params = new URLSearchParams({ query, start: String(start), end: String(end), step: `${step}s` });
-    const res = await fetch(`/api/logs/hits?${params}`, { signal });
+  async hits(query: string, start: number, end: number, step: number, signal?: AbortSignal, scope?: PanelScope): Promise<{ t: number; n: number }[]> {
+    const params = { query, start: String(start), end: String(end), step: `${step}s` };
+    const res = await fetch(readURL("logs/hits", params, scope), { signal });
     if (!res.ok) throw new ApiError(await res.text(), res.status);
     const body = (await res.json()) as { hits: { timestamps: string[]; values: number[] }[] };
     const out: { t: number; n: number }[] = [];

@@ -21,9 +21,11 @@ const GuestCookie = "tremolo_guest"
 // guestUser is who a guest is signed in as.
 var guestUser = users.User{Name: "guest", DisplayName: "Guest", Role: users.Guest}
 
-// guestRoutes is all a guest may use: a read-only view of hosts, logs,
-// traces, agent runs, alerts, investigations, runbooks and dashboards. A route
-// missing from it is refused, so new routes stay closed to guests until listed.
+// guestRoutes is all a guest may use: the dashboards that aren't hidden, and
+// only their panels' own queries. Guests can be anyone with the shared
+// password, from the internet, so nothing lets them run a query of their own
+// or read hosts, alerts, runbooks, investigations or traces. A route missing
+// from it is refused, so new routes stay closed to guests until listed.
 var guestRoutes = map[string]bool{
 	"GET /":                 true,
 	"GET /healthz":          true,
@@ -32,26 +34,12 @@ var guestRoutes = map[string]bool{
 	"POST /api/logout":      true,
 	"GET /api/me":           true,
 
-	"GET /api/hosts":              true,
-	"GET /api/hosts/{name}/power": true,
-	"GET /api/hosts/{name}/pods":  true,
-	"GET /api/alerts":             true,
-	"GET /api/dashboards":         true,
-	"GET /api/dashboards/{id}":    true,
-
-	"GET /api/investigations":         true,
-	"GET /api/investigations/{id}":    true,
-	"GET /api/runbooks":               true,
-	"GET /api/runbooks/{id}":          true,
-	"GET /api/runbooks/{id}/markdown": true,
-	"GET /api/runbooks/{id}/versions": true,
-	"GET /api/runbooks/proposals":     true,
+	"GET /api/dashboards":      true,
+	"GET /api/dashboards/{id}": true,
 
 	"GET /api/dashboards/{id}/summary/{panel}": true, // only editors start one
-	"POST /api/geo":                              true, // reads only: which countries addresses are in
-	"GET /api/metrics/label/{name}/values":       true,
-	"GET /api/traces/services/{name}/operations": true,
-	"GET /api/traces/trace/{id}":                 true,
+	"GET /api/dashboards/{id}/live/{panel}":    true, // the panel's own query; streams are capped
+	"POST /api/geo":                            true, // reads only the country database in tremolo's image
 }
 
 // viewerRoutes is all the viewer role may use: the Observe pages (hosts, logs,
@@ -87,6 +75,7 @@ var viewerRoutes = map[string]bool{
 	"GET /api/frontend":                          true,
 	"GET /api/frontend/{app}":                    true,
 	"GET /api/dashboards/{id}/summary/{panel}":   true, // only editors start one
+	"GET /api/dashboards/{id}/live/{panel}":      true, // the panel's own query; streams are capped
 	"POST /api/geo":                              true, // reads only: which countries addresses are in
 	"GET /api/metrics/label/{name}/values":       true,
 	"GET /api/traces/services/{name}/operations": true,
@@ -95,16 +84,18 @@ var viewerRoutes = map[string]bool{
 
 func init() {
 	for name := range metricsPaths {
-		guestRoutes["GET /api/metrics/"+name] = true
 		viewerRoutes["GET /api/metrics/"+name] = true
 	}
 	for name := range logsPaths {
-		guestRoutes["GET /api/logs/"+name] = true
 		viewerRoutes["GET /api/logs/"+name] = true
 	}
 	for name := range tracesPaths {
-		guestRoutes["GET /api/traces/"+name] = true
 		viewerRoutes["GET /api/traces/"+name] = true
+	}
+	// A dashboard's panels' own queries.
+	for name := range panelPaths {
+		guestRoutes["GET /api/dashboards/{id}/"+name] = true
+		viewerRoutes["GET /api/dashboards/{id}/"+name] = true
 	}
 }
 

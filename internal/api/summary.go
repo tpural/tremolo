@@ -19,7 +19,7 @@ func summaryRoutes(mux *http.ServeMux, opts Options) {
 			apiError(w, http.StatusNotFound, "no AI model is set up; see --llm-url")
 			return
 		}
-		d, ok := opts.Dashboards.Get(r.PathValue("id"))
+		d, ok := visibleDashboard(r, opts, r.PathValue("id"))
 		p, found := d.Summary(r.PathValue("panel"))
 		if !ok || !found {
 			apiError(w, http.StatusNotFound, "no such summary")

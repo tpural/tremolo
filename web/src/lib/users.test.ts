@@ -29,9 +29,10 @@ describe("users", () => {
     expect(can("guest", "viewer")).toBe(false);
     expect(can("viewer", "guest")).toBe(true);
   });
-  it("knows the guest view's pages", () => {
-    for (const p of ["/", "/hosts/mm02", "/d/upkeeper", "/alerts", "/logs", "/traces", "/traces/t", "/agents/runs", "/agents/runs/t", "/investigations", "/investigations/3", "/runbooks", "/runbooks/disk-full"])
-      expect(guestPage(p)).toBe(true);
+  it("keeps guests to the dashboards", () => {
+    for (const p of ["/", "/d/upkeeper"]) expect(guestPage(p)).toBe(true);
+    for (const p of ["/hosts/mm02", "/alerts", "/logs", "/traces", "/traces/t", "/agents/runs", "/agents/runs/t", "/investigations", "/investigations/3", "/runbooks", "/runbooks/disk-full"])
+      expect(guestPage(p)).toBe(false);
     for (const p of ["/maintenance", "/alerts/history", "/profile", "/users", "/hosts/a/b", "/agents", "/storage", "/frontend", "/rules"])
       expect(guestPage(p)).toBe(false);
   });
