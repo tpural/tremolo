@@ -204,12 +204,13 @@ function App() {
   const openJump = useCallback(() => setJumping(true), []);
   const closeJump = useCallback(() => setJumping(false), []);
   usePaletteKey(openJump);
-  const hosts = useHosts(jumping);
   const role = me.data?.role;
+  // Guests see only dashboards, so the jump box offers them nothing else: no hosts, pages or log search.
+  const hosts = useHosts(jumping && role !== undefined && !guest);
   const jumpItems = useMemo(() => {
     const v = version.data;
     const pages: [string, string, boolean, string?][] = [
-      ["Hosts", "/", true, "overview nodes servers"],
+      ["Hosts", "/", !guest, "overview nodes servers"],
       ["Logs", "/logs", true, "search"],
       ["Traces", "/traces", Boolean(v?.traces), "spans"],
       ["Frontend", "/frontend", !guest && (frontend.data?.length ?? 0) > 0, "browser web vitals"],
@@ -232,7 +233,7 @@ function App() {
       .filter(([, to, show]) => show && pageFor(role, to))
       .map(([label, to, , keywords]) => ({ label, to: keep(to), group: "Pages", keywords }));
     for (const d of dashboards.data ?? []) items.push({ label: d.title, to: keep(`/d/${d.id}`), group: "Dashboards", hint: d.group, keywords: d.description });
-    for (const h of hosts.data ?? []) items.push({ label: h.name, to: keep(`/hosts/${encodeURIComponent(h.name)}`), group: "Hosts", hint: h.state });
+    for (const h of guest ? [] : (hosts.data ?? [])) items.push({ label: h.name, to: keep(`/hosts/${encodeURIComponent(h.name)}`), group: "Hosts", hint: h.state });
     items.push(
       { label: isPaused() ? "Resume auto-refresh" : "Pause auto-refresh", group: "Actions", run: () => setPaused(!isPaused()), keywords: "refresh live stop" },
       { label: `Theme: ${nextTheme}`, group: "Actions", run: () => theme.choose(nextTheme), keywords: "dark light system appearance" },
@@ -341,7 +342,7 @@ function App() {
 
   return (
     <ThemeContext.Provider value={theme.effective}>
-      {jumping && <Palette items={jumpItems} onClose={closeJump} extra={searchLogs} />}
+      {jumping && <Palette items={jumpItems} onClose={closeJump} extra={guest ? undefined : searchLogs} />}
       <div className="flex min-h-dvh">
         <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col gap-4 overflow-y-auto border-r border-line bg-panel px-3 py-4 md:flex">
           <div className="flex items-center gap-2 px-3">
