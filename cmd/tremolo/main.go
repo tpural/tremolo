@@ -58,6 +58,9 @@ func main() {
 }
 
 func run(ctx context.Context, args []string) error {
+	if len(args) > 0 && args[0] == "check" {
+		return check(args[1:], os.Stdout)
+	}
 	fset := flag.NewFlagSet("tremolo", flag.ExitOnError)
 	listen := fset.String("listen", ":8080", "address to serve the UI and API on")
 	guestListen := fset.String("guest-listen", "", "address serving only guests, for a public hostname; needs $TREMOLO_GUEST_PASSWORD (empty to disable)")

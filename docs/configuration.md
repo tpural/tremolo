@@ -48,6 +48,17 @@ Assistant tokens' reads are in the audit log, each query once a minute.
 tremolo runs anywhere: as a container, a binary, or in Kubernetes. Kubernetes access is optional and
 picked up automatically (in-cluster or `KUBECONFIG`); with it, nodes also show their Kubernetes state and pods.
 
+### Checking a config
+
+`tremolo check` loads alert rules and dashboards the way the server does, built-ins included, and
+exits non-zero with the reason when any won't load. A dashboard that doesn't parse stops tremolo from
+starting, so run it before deploying, with the same image version you run:
+
+```sh
+tremolo check --rules-dir rules/ --dashboards dashboards/
+docker run --rm -v "$PWD:/c:ro" ghcr.io/tpural/tremolo:<version> check --rules-dir /c/rules --dashboards /c/dashboards
+```
+
 ## Helm charts
 
  [tremolo](../charts/tremolo/values.yaml) and
