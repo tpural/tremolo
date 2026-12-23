@@ -15,7 +15,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 )
 
 // Conn is one connection: the lines with the same key.
@@ -345,46 +344,19 @@ func str(v any) string {
 	return string(b)
 }
 
-// clean makes an untrusted value safe to show as one line of text. Control
-// characters, bytes that aren't UTF-8, and characters that are invisible or
-// reorder text (bidi overrides, zero-width ones) are written as visible
-// escapes such as \x1b, \n or \u202e, and it's cut to about max characters.
+// clean keeps an untrusted value to valid UTF-8, cut to max characters. The
+// browser writes control and invisible characters as escapes, as it does for
+// every panel, and always draws values as text.
 func clean(s string, max int) string {
-	if s == "" {
-		return ""
-	}
-	var b strings.Builder
+	s = strings.ToValidUTF8(s, "\uFFFD")
 	n := 0
-	for i, r := range s {
-		if n >= max {
-			b.WriteString("…")
-			break
+	for i := range s {
+		if n == max {
+			return s[:i] + "…"
 		}
-		var esc string
-		switch {
-		case r == utf8.RuneError && !strings.HasPrefix(s[i:], "\uFFFD"):
-			esc = fmt.Sprintf("\\x%02x", s[i])
-		case r == '\n':
-			esc = `\n`
-		case r == '\r':
-			esc = `\r`
-		case r == '\t':
-			esc = `\t`
-		case r < 0x20, r == 0x7f:
-			esc = fmt.Sprintf("\\x%02x", r)
-		case r > 0x7f && r < 0xa0, r == 0x061c, r >= 0x200b && r <= 0x200f, r >= 0x2028 && r <= 0x202e,
-			r >= 0x2060 && r <= 0x2069, r == 0xfeff:
-			esc = fmt.Sprintf("\\u%04x", r)
-		}
-		if esc != "" {
-			b.WriteString(esc)
-			n += len(esc)
-			continue
-		}
-		b.WriteRune(r)
 		n++
 	}
-	return b.String()
+	return s
 }
 
 // errNoTail says VictoriaLogs can't tail the query, or has no tail endpoint.

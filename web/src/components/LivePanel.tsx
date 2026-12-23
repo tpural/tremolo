@@ -3,7 +3,7 @@ import { ArrowUp, Pause, Play } from "lucide-react";
 import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api, type Column, type Panel as PanelSpec } from "../lib/api";
-import { duration, fillLink } from "../lib/format";
+import { duration, fillLink, visible } from "../lib/format";
 import { useKeep } from "../lib/hooks";
 import {
   clock,
@@ -205,11 +205,11 @@ export function LiveView({ panel, state, link, now, paused, pending, countries, 
                         <time dateTime={l.time} className="shrink-0 text-muted tabular-nums">
                           {clock(l.time)}
                         </time>
-                        <span className="min-w-0 flex-1 truncate" title={feed.map((f) => l.fields[f]).filter(Boolean).join(" · ")}>
+                        <span className="min-w-0 flex-1 truncate" title={visible(feed.map((f) => l.fields[f]).filter(Boolean).join(" · "))}>
                           {feed.map((f, i) =>
                             l.fields[f] ? (
                               <span key={f} className={i === 0 ? "mr-1.5 font-semibold text-fg" : "mr-1.5 text-fg/90"}>
-                                {l.fields[f]}
+                                {visible(l.fields[f])}
                               </span>
                             ) : null,
                           )}
@@ -253,7 +253,7 @@ function ConnRow({
 }) {
   const since = Math.max(0, (now - Date.parse(c.start)) / 1000);
   const quiet = Math.max(0, (now - Date.parse(c.last)) / 1000);
-  const name = <span className="font-mono">{shortKey(c.key)}</span>;
+  const name = <span className="font-mono">{visible(shortKey(c.key))}</span>;
   const cell = (col: Column): ReactNode => {
     const value = <Value column={col} row={c.fields} countries={countries} />;
     const link = col.link && c.fields[col.field] ? fillLink(col.link, c.fields) : undefined;
@@ -269,11 +269,11 @@ function ConnRow({
     <li className={`px-3 py-2 text-sm motion-safe:transition-colors motion-safe:duration-1000 ${fresh ? "bg-accent/10" : ""}`}>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
         {to ? (
-          <Link to={href(to)} className="font-medium text-accent hover:underline" title={c.key}>
+          <Link to={href(to)} className="font-medium text-accent hover:underline" title={visible(c.key)}>
             {name}
           </Link>
         ) : (
-          <span title={c.key}>{name}</span>
+          <span title={visible(c.key)}>{name}</span>
         )}
         <span className="text-xs text-muted tabular-nums" title={new Date(c.start).toLocaleString()}>
           {c.started ? "for " : "for over "}
@@ -286,7 +286,7 @@ function ConnRow({
           {columns.map((col, i) => (
             <div key={i} className="flex min-w-0 max-w-full gap-1">
               <dt className="shrink-0 text-muted">{col.title}</dt>
-              <dd className="min-w-0 truncate" title={c.fields[col.field]}>
+              <dd className="min-w-0 truncate" title={visible(c.fields[col.field] ?? "")}>
                 {cell(col)}
               </dd>
             </div>

@@ -300,9 +300,9 @@ The browser names the dashboard and the panel, and tremolo follows the panel's o
 can stream anything else through it, and an assistant token's scope narrows it as it does every
 log query. Everyone watching the same query shares one tail of VictoriaLogs, which keeps up to 200
 connections and the newest 100 lines for whoever opens the page next. Only the fields the panel
-shows are sent, each cut to 300 characters, with control characters, bytes that aren't UTF-8 and
-characters that are invisible or reorder text written as escapes such as `\x1b` or `\u202e`, and
-they're always drawn as text. At most 50 lines a second are sent; past that the panel
+shows are sent, each cut to 300 characters, and they're always drawn as text, with control
+characters and characters that are invisible or reorder text written as escapes such as `\x1b` or
+`\u202e`, as in every other panel. At most 50 lines a second are sent; past that the panel
 says how many it skipped, though connections still follow every line.
 
 Streams are limited to 64 at once, 4 per person or token, 16 for all guests together and 2 per guest

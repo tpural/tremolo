@@ -97,6 +97,24 @@ describe("LiveView", () => {
     expect(html).toContain('href="/d/x?session=javascript%3Aalert(1)&amp;range=7d"');
   });
 
+  it("writes control and invisible characters as escapes, in the feed, the key and the columns", () => {
+    const sneaky = reduceLive(initialLive, {
+      event: "snapshot",
+      data: JSON.stringify({
+        status: "live",
+        idle: 600,
+        window: 3600,
+        conns: [{ key: "k\u202ex", start: "2026-01-01T12:00:00Z", last: "2026-01-01T12:00:28Z", started: true, fields: { line: "ls\u001b[2J" }, lines: 1 }],
+        lines: [{ time: "2026-01-01T12:00:28Z", key: "k\u202ex", fields: { type: "command", line: "rm\u0007 -rf\u200b" } }],
+      }),
+    });
+    const out = draw({ state: sneaky });
+    expect(out).not.toMatch(/[\u0007\u001b\u200b\u202e]/);
+    expect(out).toContain("rm\\x07 -rf\\u200b");
+    expect(out).toContain("k\\u202ex");
+    expect(out).toContain("ls\\x1b[2J");
+  });
+
   it("lights up what just arrived, only with motion allowed for the fade", () => {
     // k2's new line; k2 itself has been quiet for minutes, so it isn't lit as new.
     expect(html.match(/bg-accent\/10/g)).toHaveLength(1);

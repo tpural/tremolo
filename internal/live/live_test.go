@@ -431,15 +431,13 @@ func TestReconnectSkipsLinesAlreadySeen(t *testing.T) {
 }
 
 func TestClean(t *testing.T) {
+	// Escapes are the browser's job, so every panel shows them the same way.
 	tests := map[string]string{
 		"plain":                     "plain",
-		"two\nlines\r\tx":           `two\nlines\r\tx`,
-		"\x1b[31mred\x07":           `\x1b[31mred\x07`,
-		"evil\u202egnp.exe":         `evil\u202egnp.exe`,
-		"zero\u200bwidth\ufeff":     `zero\u200bwidth\ufeff`,
-		"c1 \u0085 del \x7f":        `c1 \u0085 del \x7f`,
-		"bad \xff utf8":             `bad \xff utf8`,
-		"kept \uFFFD é 日本":          "kept \uFFFD é 日本",
+		"\x1b[31mred\x07\n":         "\x1b[31mred\x07\n",
+		"evil\u202egnp.exe":         "evil\u202egnp.exe",
+		"bad \xff\xfe utf8":         "bad \uFFFD utf8",
+		"kept é 日本":                 "kept é 日本",
 		"<script>alert(1)</script>": "<script>alert(1)</script>", // text, drawn as text
 	}
 	for in, want := range tests {
