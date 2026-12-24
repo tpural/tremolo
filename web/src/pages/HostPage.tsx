@@ -23,7 +23,7 @@ export function HostPage() {
     <div className="space-y-6">
       <div>
         <PageHeader
-          back={{ to: "/", label: "Hosts" }}
+          back={{ to: "/hosts", label: "Hosts" }}
           docTitle={name}
           title={
             <span className="flex items-center gap-3">

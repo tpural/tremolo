@@ -170,3 +170,23 @@ function plain(s: string): Token[] {
   if (m && m.index === 0) return [{ kind: "time", text: m[1] }, { kind: "text", text: s.slice(m[1].length) }];
   return [{ kind: "text", text: s }];
 }
+
+/**
+ * filterPart is a LogsQL query without its pipes: the filter that picks the lines, which the
+ * Logs page can search. A pipe inside parentheses or quotes (a subquery) stays.
+ */
+export function filterPart(query: string): string {
+  let depth = 0;
+  let quote = "";
+  for (let i = 0; i < query.length; i++) {
+    const c = query[i];
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = "";
+    } else if (c === '"' || c === "'" || c === "`") quote = c;
+    else if (c === "(") depth++;
+    else if (c === ")") depth = Math.max(0, depth - 1);
+    else if (c === "|" && depth === 0) return query.slice(0, i).trim();
+  }
+  return query.trim();
+}

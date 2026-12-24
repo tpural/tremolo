@@ -1,5 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Maximize2, Minimize2, ScrollText } from "lucide-react";
+import { Link } from "react-router";
+import { filterPart } from "../lib/logs";
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { api, type LogEntry, type Panel as PanelSpec } from "../lib/api";
 import { builtins, emptyVars, fillLink, formatValue, legend, substitute } from "../lib/format";
@@ -111,6 +113,11 @@ function Framed({
   const Icon = expanded ? Minimize2 : Maximize2;
   // Panels well below the screen load when you scroll towards them.
   const seen = useSeen(box);
+  // Panels built from log lines open those lines in Logs (not for guests, who don't get Logs).
+  const keep = useKeep();
+  const guest = useMe().data?.role === "guest";
+  const fromLines = fromLogs || panel.type === "logs" || panel.type === "terminal";
+  const logsTo = fromLines && !guest && missing.length === 0 ? keep(`/logs?q=${encodeURIComponent(filterPart(query))}`) : undefined;
   return (
     <>
       {expanded && (
@@ -134,13 +141,23 @@ function Framed({
             <h3 className={`min-w-0 flex-1 truncate font-medium text-fg ${expanded ? "text-base" : "text-sm"}`} title={query}>
               {panel.title}
             </h3>
+            {logsTo && !expanded && (
+              <Link
+                to={logsTo}
+                className="-my-1 grid size-6 shrink-0 place-items-center rounded-md text-muted hover:bg-panel-2 hover:text-fg"
+                aria-label={`Open the lines behind ${panel.title || "this panel"} in Logs`}
+                title="Open in Logs"
+                data-touch
+              >
+                <ScrollText className="size-3.5" />
+              </Link>
+            )}
             <button
               ref={toggleButton}
               type="button"
               onClick={flip}
-              className={`-my-1 -mr-1 grid size-6 shrink-0 place-items-center rounded-md text-muted hover:bg-panel-2 hover:text-fg ${
-                expanded ? "" : "opacity-0 group-hover/panel:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-              }`}
+              data-touch
+              className="-my-1 -mr-1 grid size-6 shrink-0 place-items-center rounded-md text-muted hover:bg-panel-2 hover:text-fg"
               aria-label={expanded ? "Back to the dashboard" : `Fill the screen with ${panel.title || "this panel"}`}
               title={expanded ? "Back (Esc)" : "Fill the screen"}
             >

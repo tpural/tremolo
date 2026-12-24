@@ -182,6 +182,16 @@ export function InvestigationPage() {
                 {i.rule}
               </Link>
             )}
+            {i.alert &&
+              (i.alertResolved ? (
+                <Link to="/alerts/history" className="text-accent" title={`Resolved ${new Date(i.alertResolved).toLocaleString()}`}>
+                  · its alert (resolved)
+                </Link>
+              ) : (
+                <Link to={`/alerts#alert-${encodeURIComponent(i.alert)}`} className="text-accent">
+                  · its alert
+                </Link>
+              ))}
             {claim(i) && <span>· {claim(i)}</span>}
             {i.previous ? (
               <Link to={`/investigations/${i.previous}`} className="text-accent">

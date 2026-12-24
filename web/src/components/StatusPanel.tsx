@@ -26,10 +26,9 @@ async function run(check: Check, query: string, rangeSeconds: number, signal: Ab
   return { value: lines.length, latest: lines[0] && { time: lines[0]._time, text: lines[0]._msg } };
 }
 
-/** StatusPanel says what's wrong, loudly, or in one quiet line that nothing is. */
-export function StatusPanel({ panel, vars, rangeSeconds, style }: { panel: PanelSpec; vars: Record<string, string>; rangeSeconds: number; style: CSSProperties }) {
-  const checks = panel.checks ?? [];
-  const scope = usePanelScope();
+/** useChecks runs a status panel's checks and sorts them into problems, failures and fine.
+ * Home runs the same checks as the dashboard, with the same query keys, so they share a cache. */
+export function useChecks(checks: Check[], vars: Record<string, string>, rangeSeconds: number, scope?: PanelScope) {
   const results = useQueries({
     queries: checks.map((c) => {
       const query = substitute(c.query, { ...builtins(rangeSeconds), ...vars });
@@ -41,10 +40,18 @@ export function StatusPanel({ panel, vars, rangeSeconds, style }: { panel: Panel
     }),
   });
   const all = checks.map((check, i) => ({ check, result: results[i] }));
-  const failed = all.filter((x) => x.result.error);
-  const problems = all.filter((x) => !x.result.error && x.result.data && outOfBounds(x.result.data.value, x.check));
-  const fine = all.filter((x) => !x.result.error && x.result.data && !outOfBounds(x.result.data.value, x.check));
-  const loading = all.some((x) => x.result.isPending);
+  return {
+    problems: all.filter((x) => !x.result.error && x.result.data && outOfBounds(x.result.data.value, x.check)),
+    failed: all.filter((x) => x.result.error),
+    fine: all.filter((x) => !x.result.error && x.result.data && !outOfBounds(x.result.data.value, x.check)),
+    loading: all.some((x) => x.result.isPending),
+  };
+}
+
+/** StatusPanel says what's wrong, loudly, or in one quiet line that nothing is. */
+export function StatusPanel({ panel, vars, rangeSeconds, style }: { panel: PanelSpec; vars: Record<string, string>; rangeSeconds: number; style: CSSProperties }) {
+  const scope = usePanelScope();
+  const { problems, failed, fine, loading } = useChecks(panel.checks ?? [], vars, rangeSeconds, scope);
   return (
     <section className="min-w-0 space-y-3" style={style} aria-label={panel.title || "Status"} aria-live="polite">
       {problems.map(({ check, result }) => {

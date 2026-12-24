@@ -6,7 +6,7 @@ import { PanelGrid } from "../components/PanelGrid";
 import { api, type Host } from "../lib/api";
 import { useHosts, useRange } from "../lib/hooks";
 import { HOST_CPU, HOST_LABEL, HOST_MEM } from "../lib/queries";
-import { message, useDocumentTitle } from "../components/ui";
+import { message, PageHeader } from "../components/ui";
 
 function byHost(query: string) {
   return {
@@ -46,7 +46,6 @@ type Filter = "all" | "kubernetes" | "server";
 
 export function Overview() {
   const hosts = useHosts();
-  useDocumentTitle("Hosts");
   const range = useRange();
   const [filter, setFilter] = useState<Filter>("all");
   const cpu = useQuery(byHost(HOST_CPU));
@@ -60,6 +59,7 @@ export function Overview() {
 
   return (
     <div className="space-y-6">
+      <PageHeader title="Hosts" sub={list.length ? `${list.length} host${list.length === 1 ? "" : "s"}` : undefined} />
       <Status loading={!hosts.data} error={hosts.error} hosts={list} trouble={trouble} />
       {kinds.size > 1 && (
         <div className="flex gap-1 text-sm">
@@ -109,12 +109,12 @@ function Status({ loading, error, hosts, trouble }: { loading: boolean; error: u
     detail = trouble.map((h) => `${h.name} (${h.state === "notready" ? "not ready" : h.state})`).join(", ");
   }
   return (
-    <div className={`flex items-center gap-4 rounded-2xl border p-4 ${calling ? "border-bad/40 bg-bad/5" : "border-line bg-panel"}`}>
-      <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#0b1020] ring-1 ring-line sm:size-16">
+    <div className={`flex items-center gap-4 rounded-card border p-4 ${calling ? "border-bad/40 bg-bad/5" : "border-line bg-panel"}`}>
+      <div className="flex size-12 shrink-0 items-center justify-center rounded-card bg-panel-2 ring-1 ring-line sm:size-16">
         <img src={calling ? "/loon-calling.png" : "/loon-quiet.png"} alt="" className="w-10 sm:w-14" />
       </div>
       <div className="min-w-0">
-        <h1 className={`text-xl font-semibold tracking-tight ${calling ? "text-bad" : ""}`}>{title}</h1>
+        <h2 className={`text-xl font-semibold tracking-tight ${calling ? "text-bad" : ""}`}>{title}</h2>
         <p className="line-clamp-2 text-sm text-muted sm:line-clamp-1">{detail}</p>
       </div>
     </div>

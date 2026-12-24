@@ -8,6 +8,8 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { LogsPage } from "./pages/LogsPage";
 import { HostPage } from "./pages/HostPage";
 import { Overview } from "./pages/Overview";
+import { HomePage } from "./pages/HomePage";
+import { DashboardsPage } from "./pages/DashboardsPage";
 import { TracePage } from "./pages/TracePage";
 import { AlertsPage, HistoryPage, NotificationsPage, RulesPage, SilencesPage } from "./pages/AlertsPage";
 import { TracesPage } from "./pages/TracesPage";
@@ -44,8 +46,10 @@ createRoot(document.getElementById("root")!).render(
           <Route path="ack/:token" element={<AckPage />} />
           <Route element={<LegacyAck />}>
             <Route element={<Layout />}>
-              <Route index element={<Overview />} />
+              <Route index element={<HomePage />} />
+              <Route path="hosts" element={<Overview />} />
               <Route path="hosts/:name" element={<HostPage />} />
+              <Route path="d" element={<DashboardsPage />} />
               <Route path="d/:id" element={<DashboardPage />} />
               <Route path="logs" element={<LogsPage />} />
               <Route path="traces" element={<TracesPage />} />
@@ -53,6 +57,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="alerts" element={<AlertsPage />} />
               <Route path="alerts/silences" element={<SilencesPage />} />
               <Route path="alerts/history" element={<HistoryPage />} />
+              <Route path="alerts/maintenance" element={<MaintenancePage />} />
               <Route path="alerts/rules/:name" element={<OldRule />} />
               <Route path="rules" element={<RulesPage />} />
               <Route path="rules/:name" element={<RulePage />} />
@@ -63,7 +68,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="agents" element={<AgentsPage />} />
               <Route path="agents/runs" element={<AgentRunsPage />} />
               <Route path="agents/runs/:trace" element={<AgentRunPage />} />
-              <Route path="maintenance" element={<MaintenancePage />} />
+              <Route path="maintenance" element={<Navigate to="/alerts/maintenance" replace />} />
               <Route path="runbooks" element={<RunbooksPage />} />
               <Route path="runbooks/:id" element={<RunbookPage />} />
               <Route path="storage" element={<StoragePage />} />
