@@ -4,9 +4,15 @@ import { formatValue } from "../lib/format";
 import { toggle } from "../lib/legend";
 import { ExpandedContext } from "./theme";
 
-// Light lines need to be darker to stand out on white.
-export const PALETTE = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#fb923c", "#60a5fa", "#4ade80", "#f87171", "#2dd4bf"];
-export const LIGHT_PALETTE = ["#0284c7", "#7c3aed", "#059669", "#b45309", "#db2777", "#ea580c", "#2563eb", "#15803d", "#dc2626", "#0d9488"];
+// The series colours come from the theme (--series-1…6 in index.css), so charts, traces and
+// legends share one colour-blind-safe set. These are the dark values, for tests without CSS.
+const FALLBACK = ["#56b4e9", "#e69f00", "#3cc49b", "#e57ac0", "#8c9eff", "#f0e442"];
+
+/** seriesColors reads the theme's series colours; call it again after the theme changes. */
+export function seriesColors(): string[] {
+  const read = FALLBACK.map((_, i) => cssVar(`--series-${i + 1}`));
+  return read.every(Boolean) ? read : FALLBACK;
+}
 
 export interface ChartSeries {
   label: string;
@@ -48,7 +54,8 @@ export function TimeChart({ times, series, unit, stack, height: small = 220, the
   // A panel opened to fill the screen gets a chart to match.
   const expanded = useContext(ExpandedContext);
   const height = expanded ? Math.max(small, Math.round(window.innerHeight * 0.68)) : small;
-  const palette = theme === "light" ? LIGHT_PALETTE : PALETTE;
+  // Read again when the theme changes, since that changes the colours.
+  const palette = useMemo(() => seriesColors(), [theme]);
   const el = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
   const tip = useRef<HTMLDivElement>(null);

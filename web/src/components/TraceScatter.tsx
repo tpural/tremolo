@@ -68,13 +68,13 @@ export function TraceScatter({
         {scale.ticks.map((v) => (
           <g key={v}>
             <line x1={PAD.l} x2={width - PAD.r} y1={scale.y(v)} y2={scale.y(v)} stroke="var(--grid)" />
-            <text x={PAD.l - 6} y={scale.y(v) + 3.5} textAnchor="end" className="fill-muted text-[10px]">
+            <text x={PAD.l - 6} y={scale.y(v) + 3.5} textAnchor="end" className="fill-muted text-xs">
               {ms(v)}
             </text>
           </g>
         ))}
         {xTicks.map((t) => (
-          <text key={t} x={scale.x(t * 1000)} y={H - 6} textAnchor="middle" className="fill-muted text-[10px]">
+          <text key={t} x={scale.x(t * 1000)} y={H - 6} textAnchor="middle" className="fill-muted text-xs">
             {new Date(t * 1000).toLocaleString([], withDate ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false } : { hour: "2-digit", minute: "2-digit", hour12: false })}
           </text>
         ))}

@@ -24,8 +24,10 @@ describe("Value", () => {
     expect(draw({ format: "country" }, { f: "203.0.113.9" }, {})).toBe("Unknown");
   });
   it("makes highlighted badges stand out", () => {
-    expect(draw({ format: "badge", highlight: ["Human"] }, { f: "Human" })).toContain("text-accent");
-    expect(draw({ format: "badge", highlight: ["Human"] }, { f: "Bot" })).not.toContain("text-accent");
+    expect(draw({ format: "badge", highlight: ["Human"] }, { f: "Human" })).toContain("text-warn-ink");
+    expect(draw({ format: "badge", highlight: ["Human"] }, { f: "Bot" })).not.toContain("text-warn-ink");
+    // Never the link colour: a highlighted badge isn't a link.
+    expect(draw({ format: "badge", highlight: ["Human"] }, { f: "Human" })).not.toContain("text-accent");
   });
 });
 

@@ -133,7 +133,7 @@ export function MaintenancePage() {
           <div className="flex flex-col overflow-hidden rounded-xl border border-line bg-line/60 [gap:1px]">
             <div className="grid grid-cols-7 [gap:1px]">
               {WEEKDAYS.map((d) => (
-                <div key={d} className="bg-panel px-1.5 py-1 text-[11px] font-medium text-muted">
+                <div key={d} className="bg-panel px-1.5 py-1 text-xs font-medium text-muted">
                   {d}
                 </div>
               ))}
@@ -270,7 +270,7 @@ function Week({ week, data, month, day, onPick }: { week: Date[]; data?: Calenda
             key={b.key}
             title={b.title}
             style={{ gridColumn: `${b.start + 1} / ${b.end + 2}`, gridRow: b.lane + 1, ...STRIPES }}
-            className={`mx-0.5 truncate border border-sleep/40 px-1 text-[10px] leading-4 text-sleep sm:text-[11px] ${b.before ? "-ml-px rounded-l-none border-l-0" : "rounded-l"} ${b.after ? "-mr-px rounded-r-none border-r-0" : "rounded-r"}`}
+            className={`mx-0.5 truncate border border-sleep/40 px-1 text-xs leading-4 text-sleep ${b.before ? "-ml-px rounded-l-none border-l-0" : "rounded-l"} ${b.after ? "-mr-px rounded-r-none border-r-0" : "rounded-r"}`}
           >
             <Wrench className="mr-0.5 inline size-2.5" />
             {b.label}

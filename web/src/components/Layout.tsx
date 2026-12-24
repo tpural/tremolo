@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  ScanSearch,
   Monitor,
   Moon,
   ScrollText,
@@ -29,6 +30,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, can, type Role } from "../lib/api";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { useAlerts, useDashboards, useFrontendApps, useHosts, useMe, useRange, useRunbookProposals, useTheme, useVersion } from "../lib/hooks";
 import { setPaused, isPaused } from "../lib/live";
 import type { JumpItem } from "../lib/palette";
@@ -162,7 +164,7 @@ function App() {
   const proposals = useRunbookProposals(!guest).data?.length ?? 0;
   const badge = firing.length > 0 && (
     <span
-      className={`ml-auto rounded-full px-1.5 text-[10px] font-semibold ${loud ? "bg-bad text-white dark:text-bg" : "bg-warn text-slate-950"}`}
+      className={`ml-auto rounded-full px-1.5 text-xs font-semibold ${loud ? "bg-bad text-white dark:text-bg" : "bg-warn text-white dark:text-bg"}`}
     >
       {firing.length}
     </span>
@@ -255,6 +257,11 @@ function App() {
       <NavLink to={keep("/")} end className={navClass}>
         <Server className="size-4" /> Hosts
       </NavLink>
+      {(editor || admin) && (
+        <NavLink to={keep("/storage")} className={navClass}>
+          <Database className="size-4" /> Storage
+        </NavLink>
+      )}
       <NavLink to={keep("/logs")} className={navClass}>
         <ScrollText className="size-4" /> Logs
       </NavLink>
@@ -270,7 +277,7 @@ function App() {
       )}
       {version.data?.agents && version.data?.traces && (
         <NavLink to="/agents/runs" className={navClass}>
-          <Bot className="size-4" /> Agents
+          <Bot className="size-4" /> Agent runs
         </NavLink>
       )}
     </>
@@ -282,13 +289,13 @@ function App() {
       </NavLink>
       {version.data?.agents && (
         <NavLink to="/investigations" className={navClass}>
-          <Bot className="size-4" /> Investigations
+          <ScanSearch className="size-4" /> Investigations
         </NavLink>
       )}
       <NavLink to="/runbooks" className={navClass}>
         <BookOpen className="size-4" /> Runbooks
         {proposals > 0 && (
-          <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-semibold text-on-accent" title="Agent edits waiting for approval">
+          <span className="ml-auto rounded-full bg-accent px-1.5 text-xs font-semibold text-on-accent" title="Agent edits waiting for approval">
             {proposals}
           </span>
         )}
@@ -327,9 +334,6 @@ function App() {
           </NavLink>
         </>
       )}
-      <NavLink to={keep("/storage")} className={navClass}>
-        <Database className="size-4" /> Storage
-      </NavLink>
     </Section>
   );
   const dashboardList = [...groups].map(([g, list]) => <Dashboards key={g} title={g} list={list} keep={keep} />);
@@ -351,8 +355,8 @@ function App() {
             {readOnly}
           </div>
           {observe && <Section title="Observe">{observe}</Section>}
-          {dashboardList}
           {respond && <Section title="Respond">{respond}</Section>}
+          {dashboardList}
           {configure}
           {bottom}
         </aside>
@@ -402,7 +406,7 @@ function App() {
               >
                 <Search className="size-4" />
                 <span className="hidden md:inline">Jump to…</span>
-                <kbd className="ml-auto hidden rounded border border-line px-1.5 text-[10px] md:inline">{SHORTCUT}</kbd>
+                <kbd className="ml-auto hidden rounded border border-line px-1.5 text-xs md:inline">{SHORTCUT}</kbd>
               </button>
               <div className="flex items-center gap-1.5 md:ml-auto">
                 {showRange && range.seconds > LONG && (
@@ -467,15 +471,17 @@ function App() {
               className="-mx-4 flex gap-1 overflow-x-auto px-4 text-sm whitespace-nowrap [scrollbar-width:none] md:hidden"
               aria-label="Main"
             >
-              {observe}
               {respond}
+              {observe}
             </nav>
           </header>
           <main key={loc.pathname} className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 md:px-6">
             {guest && loc.pathname === "/" ? (
               <GuestHome first={dashboards.data?.[0]?.id} loading={dashboards.isLoading} />
             ) : pageFor(me.data?.role, loc.pathname) ? (
-              <Outlet />
+              <ErrorBoundary what="This page" reset={loc.pathname}>
+                <Outlet />
+              </ErrorBoundary>
             ) : (
               <NotFound>{guest ? "This page isn't part of the guest view." : "This page needs the editor role."}</NotFound>
             )}

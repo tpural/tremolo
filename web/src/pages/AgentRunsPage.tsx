@@ -76,7 +76,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
     <div className={`${card} px-3 py-2`}>
       <div className="text-xs text-muted">{label}</div>
       <div className="font-mono text-lg font-semibold">{value}</div>
-      {sub && <div className="text-[11px] text-muted">{sub}</div>}
+      {sub && <div className="text-xs text-muted">{sub}</div>}
     </div>
   );
 }
@@ -191,7 +191,7 @@ function Fold({ text, lines = 4 }: { text: string; lines?: number }) {
 }
 
 function StepRow({ s }: { s: Step }) {
-  const at = <span className="w-14 shrink-0 pt-0.5 text-right text-[11px] text-muted tabular-nums">+{duration(s.at / 1000)}</span>;
+  const at = <span className="w-14 shrink-0 pt-0.5 text-right text-xs text-muted tabular-nums">+{duration(s.at / 1000)}</span>;
   switch (s.kind) {
     case "chat":
       return (
@@ -236,7 +236,7 @@ function StepRow({ s }: { s: Step }) {
             <div className="flex flex-wrap items-baseline gap-x-2">
               <span className="font-mono text-xs font-semibold">{s.name}</span>
               <span className="min-w-0 truncate font-mono text-xs text-muted">{s.args !== "{}" ? s.args : ""}</span>
-              <span className="text-[11px] text-muted">{duration(s.duration / 1000)}</span>
+              <span className="text-xs text-muted">{duration(s.duration / 1000)}</span>
               {!s.found && !s.error && <span className={`${badge} ${badgeTone.warn}`}>found nothing</span>}
               {s.error && <span className={`${badge} ${badgeTone.bad}`}>failed</span>}
             </div>

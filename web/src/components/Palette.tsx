@@ -94,7 +94,7 @@ export function Palette({ items, onClose, extra }: { items: JumpItem[]; onClose:
           className="h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
           style={{ outline: "none" }}
         />
-        <kbd className="hidden rounded border border-line px-1.5 py-0.5 text-[10px] text-muted sm:inline">Esc</kbd>
+        <kbd className="hidden rounded border border-line px-1.5 py-0.5 text-xs text-muted sm:inline">Esc</kbd>
       </div>
       <ul ref={list} id="palette-list" role="listbox" className="max-h-[min(60vh,28rem)] overflow-y-auto p-1.5">
         {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Nothing matches “{typed}”.</li>}
@@ -102,7 +102,7 @@ export function Palette({ items, onClose, extra }: { items: JumpItem[]; onClose:
           const heading = i === 0 || item.group !== shown[i - 1].group;
           return (
             <li key={`${item.group}/${item.label}/${item.to ?? ""}`} role="presentation">
-              {heading && <p className="px-2.5 pt-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted">{item.group}</p>}
+              {heading && <p className="px-2.5 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-muted">{item.group}</p>}
               <div
                 id={`palette-${i}`}
                 data-index={i}
@@ -120,7 +120,7 @@ export function Palette({ items, onClose, extra }: { items: JumpItem[]; onClose:
           );
         })}
       </ul>
-      <p className="hidden gap-4 border-t border-line px-3 py-2 text-[11px] text-muted sm:flex">
+      <p className="hidden gap-4 border-t border-line px-3 py-2 text-xs text-muted sm:flex">
         <span>↑↓ move</span>
         <span>Enter open</span>
         <span>Esc close</span>

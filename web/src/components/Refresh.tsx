@@ -26,17 +26,22 @@ export function Refresh() {
     return () => clearInterval(t);
   }, []);
   const when = freshness(last, Math.max(now, last));
+  // Refreshes are failing and nothing has come back for over two minutes: the page is showing
+  // old numbers, so the time turns amber instead of looking current.
+  const failing = client.getQueryCache().findAll({ type: "active" }).some((q) => q.state.status === "error");
+  const stale = failing && Math.max(now, last) - last > 120_000;
   return (
     <div className="flex items-center rounded-md border border-line-strong/60 bg-panel" role="group" aria-label="Refresh">
       <button
         type="button"
         onClick={() => client.refetchQueries({ type: "active" })}
         className={`${btn.base} ${btn.quiet} h-[30px] rounded-r-none px-2`}
-        title={`Updated ${when}. Refresh now`}
+        title={stale ? `Couldn't refresh since ${when}. Try now` : `Updated ${when}. Refresh now`}
         aria-label={`Refresh now (updated ${when})`}
       >
         <RefreshCw className={`size-4 ${fetching ? "motion-safe:animate-spin" : ""}`} />
-        <span className={`hidden text-xs font-normal lg:inline ${paused ? "text-warn-ink" : ""}`}>{paused ? "Paused" : when}</span>
+        {/* Shown on phones too: that's where you most need to know the numbers are current. */}
+        <span className={`text-xs font-normal ${paused || stale ? "text-warn-ink" : ""}`}>{paused ? "Paused" : when}</span>
       </button>
       <button
         type="button"

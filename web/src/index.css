@@ -24,19 +24,36 @@
   --muted: #56657b;
   --accent: #0369a1;
   --on-accent: #ffffff;
-  --good: #15803d;
+  /* Status: one scale everywhere, always shown with its icon too (components/Status.tsx).
+     Hues are checked at 3:1 or better on panel and bg; the -ink shades are for text on a tint. */
+  --good: #0f7a4f;
   --good-ink: #166534;
-  --warn: #b45309;
+  --warn: #a35a00;
   --warn-ink: #92400e;
-  --bad: #b91c1c;
+  --bad: #c8102e;
+  --bad-ink: #b91c1c;
+  --info: #0b63c4;
+  --info-ink: #0b63c4;
+  --unknown: #56657b;
   --sleep: #4f46e5;
   --grid: #e8ebf0;
+  /* Chart series: Okabe-Ito based, told apart with every common colour blindness, and
+     never red or green, which mean status. Slot order is fixed. */
+  --series-1: #0b6fb8;
+  --series-2: #c75300;
+  --series-3: #00866a;
+  --series-4: #c2338a;
+  --series-5: #6a52d6;
+  --series-6: #4d5d75;
   --tok-key: #64748b;
   --tok-str: #0f766e;
   --tok-num: #7c3aed;
   --tok-bool: #b45309;
+  --header-h: 3.5rem;
   color-scheme: light;
 }
+/* The dark values twice, for the system setting and for a dark choice. theme.test.ts keeps the
+   two the same. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0b1020;
@@ -48,13 +65,23 @@
     --muted: #8a99b4;
     --accent: #38bdf8;
     --on-accent: #0b1020;
-    --good: #4ade80;
-    --good-ink: #4ade80;
-    --warn: #fbbf24;
-    --warn-ink: #fbbf24;
-    --bad: #f87171;
+    --good: #3fd4a0;
+    --good-ink: #3fd4a0;
+    --warn: #f5b83d;
+    --warn-ink: #f5b83d;
+    --bad: #ff6b6b;
+    --bad-ink: #ff6b6b;
+    --info: #5fb3ff;
+    --info-ink: #5fb3ff;
+    --unknown: #8a99b4;
     --sleep: #a5b4fc;
     --grid: #1e2a40;
+    --series-1: #56b4e9;
+    --series-2: #e69f00;
+    --series-3: #3cc49b;
+    --series-4: #e57ac0;
+    --series-5: #8c9eff;
+    --series-6: #f0e442;
     --tok-key: #7f8ea8;
     --tok-str: #5eead4;
     --tok-num: #c4b5fd;
@@ -72,13 +99,23 @@
   --muted: #8a99b4;
   --accent: #38bdf8;
   --on-accent: #0b1020;
-  --good: #4ade80;
-  --good-ink: #4ade80;
-  --warn: #fbbf24;
-  --warn-ink: #fbbf24;
-  --bad: #f87171;
+  --good: #3fd4a0;
+  --good-ink: #3fd4a0;
+  --warn: #f5b83d;
+  --warn-ink: #f5b83d;
+  --bad: #ff6b6b;
+  --bad-ink: #ff6b6b;
+  --info: #5fb3ff;
+  --info-ink: #5fb3ff;
+  --unknown: #8a99b4;
   --sleep: #a5b4fc;
   --grid: #1e2a40;
+  --series-1: #56b4e9;
+  --series-2: #e69f00;
+  --series-3: #3cc49b;
+  --series-4: #e57ac0;
+  --series-5: #8c9eff;
+  --series-6: #f0e442;
   --tok-key: #7f8ea8;
   --tok-str: #5eead4;
   --tok-num: #c4b5fd;
@@ -101,13 +138,20 @@
   --color-good: var(--good);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
+  --color-bad-ink: var(--bad-ink);
+  --color-info: var(--info);
+  --color-info-ink: var(--info-ink);
+  --color-unknown: var(--unknown);
   --color-sleep: var(--sleep);
   --color-tok-key: var(--tok-key);
   --color-tok-str: var(--tok-str);
   --color-tok-num: var(--tok-num);
   --color-tok-bool: var(--tok-bool);
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  /* The system's own fonts: nothing to download, and they look native on every device. */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-control: 6px;
+  --radius-card: 12px;
 }
 
 html,
@@ -116,8 +160,45 @@ body {
   color: var(--text);
 }
 
+/* Keyboard focus never lands under the sticky header. */
+html {
+  scroll-padding-top: calc(var(--header-h) + 0.5rem);
+}
+
+/* Numbers line up and don't jitter as they refresh. */
+td,
+th,
+time,
+[data-num] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Phones and tablets get bigger targets for small buttons. */
+@media (pointer: coarse) {
+  [data-touch] {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+}
+
 .u-legend {
   display: none;
+}
+
+/* Dashboard grid: one column on phones, two panels a row on tablets (a panel wider than half
+   takes the row), and the panel's own width out of 12 on wide screens. */
+.panel-grid > * {
+  grid-column: 1 / -1;
+}
+@media (min-width: 768px) {
+  .panel-grid > [style*="--wm"] {
+    grid-column: span var(--wm) / span var(--wm);
+  }
+}
+@media (min-width: 1024px) {
+  .panel-grid > [style*="--w"] {
+    grid-column: span var(--w) / span var(--w);
+  }
 }
 
 /* A panel opened to fill the screen shows all of its rows instead of scrolling inside a box. */

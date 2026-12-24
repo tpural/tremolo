@@ -129,7 +129,7 @@ function Lines({ lines, fields }: { lines: LogEntry[]; fields: TerminalFields })
     <>
       {lines.map((e, i) => {
         const time = (
-          <time dateTime={e._time} className="ml-auto shrink-0 text-[11px] text-muted tabular-nums">
+          <time dateTime={e._time} className="ml-auto shrink-0 text-xs text-muted tabular-nums">
             {clock(e._time)}
           </time>
         );
@@ -150,7 +150,7 @@ function Lines({ lines, fields }: { lines: LogEntry[]; fields: TerminalFields })
               <span className="min-w-0 flex-[1_1_16rem] whitespace-pre-wrap break-words">
                 <span className="text-good-ink">{visible(e[fields.prompt] ?? "$")}</span> <span className="font-semibold text-fg">{visible(command)}</span>
               </span>
-              <span className="ml-auto flex min-w-0 max-w-full items-baseline gap-2 text-[11px]">
+              <span className="ml-auto flex min-w-0 max-w-full items-baseline gap-2 text-xs">
                 {note && <span className="min-w-0 break-words text-accent">{visible(note)}</span>}
                 {gaps[i] !== undefined && (
                   <span className="shrink-0 text-muted tabular-nums" title="Time since the command before it finished">

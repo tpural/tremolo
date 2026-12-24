@@ -9,6 +9,7 @@ import { useKeep } from "../lib/hooks";
 import { usePanelScope } from "../lib/panelScope";
 import world from "../lib/world.json";
 import { Empty, Problem } from "./Panel";
+import { useRefresh } from "../lib/refresh";
 
 const ROWS = 2000; // the most a log query returns
 const SHOWN = 50; // addresses listed under a country
@@ -24,6 +25,8 @@ const linesOf = (n: number, legend = "lines") => plural(n, legend.replace(/s$/, 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 export default function CountriesPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {
+  // At least a minute: what these show changes when the Dagster jobs run, every few minutes.
+  const refresh = useRefresh(60_000);
   const field = panel.field ?? "";
   const scope = usePanelScope();
   const q = useQuery({
@@ -42,7 +45,7 @@ export default function CountriesPanel({ panel, query, rangeSeconds }: { panel: 
       const codes = addresses.length ? await api.countries(addresses.map((a) => a.ip), signal) : {};
       return { total: addresses.length, countries: byCountry(addresses, codes) };
     },
-    refetchInterval: 60_000,
+    refetchInterval: refresh,
     placeholderData: (prev) => prev,
   });
   const [over, setOver] = useState<{ code: string; x: number; y: number } | null>(null);

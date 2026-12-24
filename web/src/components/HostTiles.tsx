@@ -97,7 +97,7 @@ export function KindBadge({ host, compact }: { host: Host; compact?: boolean }) 
   const Icon = k8s ? Boxes : Server;
   return (
     <span
-      className={`ml-auto inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${
+      className={`ml-auto inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium uppercase tracking-wide ${
         k8s ? "border-accent/40 text-accent" : "border-line text-muted"
       }`}
       title={k8s ? `Kubernetes node${host.cluster ? ` in ${host.cluster}` : ""}` : "Server pushing its own metrics"}

@@ -132,7 +132,7 @@ export function RulePage() {
           <h1 className="font-mono text-2xl font-semibold tracking-tight">{name}</h1>
         )}
         {rule && (
-          <span className="rounded border border-line px-1.5 text-[10px] uppercase tracking-wide text-muted">
+          <span className="rounded border border-line px-1.5 text-xs uppercase tracking-wide text-muted">
             {rule.origin === "editor" ? `version ${rule.version}` : rule.origin === "builtin" ? "built-in" : "file"}
           </span>
         )}
@@ -258,7 +258,7 @@ export function RulePage() {
 /** RunPreview shows what a run's alerts would send, what check(now) returned, and its print() output. */
 function RunPreview({ run }: { run: Replay }) {
   const last = run.runs === 1 ? "" : " in the last run";
-  const section = "text-[11px] font-medium uppercase tracking-wide text-muted";
+  const section = "text-xs font-medium uppercase tracking-wide text-muted";
   return (
     <div className="space-y-3 border-t border-line pt-3">
       {(run.previews ?? []).length > 0 && (
@@ -383,7 +383,7 @@ function ReplayResult({ run, saved, file, onJump }: { run: Replay; saved?: Repla
           )}
           <Bars counts={run.firing} max={max} title="Alerts this version would have had firing" tone="bg-bad/70" />
           {actual && <Bars counts={actual} max={max} title="Alerts that really fired" tone="bg-muted/60" />}
-          <div className="flex justify-between text-[11px] text-muted">
+          <div className="flex justify-between text-xs text-muted">
             <span>{new Date(run.from).toLocaleString()}</span>
             <span>now</span>
           </div>

@@ -8,7 +8,7 @@ const SHOWN = new Set(["span.kind", "error", "otel.status_code", "otel.status_de
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="text-[10px] font-medium uppercase tracking-wide text-muted">{label}</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-muted">{label}</div>
       <div className="truncate font-mono text-xs">{children}</div>
     </div>
   );
@@ -113,7 +113,7 @@ export function Waterfall({
 
   return (
     <div className="text-xs">
-      <div className="sticky top-[var(--header-h,3rem)] z-10 flex border-b border-line bg-panel py-1.5 text-[10px] text-muted">
+      <div className="sticky top-[var(--header-h,3rem)] z-10 flex border-b border-line bg-panel py-1.5 text-xs text-muted">
         <div className="flex w-[38%] shrink-0 items-center gap-2 px-3">
           <span>Service and operation</span>
           {collapsed.size > 0 ? (
@@ -172,7 +172,7 @@ export function Waterfall({
                   {s.operationName}
                 </span>
                 {r.error && <CircleAlert className="size-3.5 shrink-0 text-bad" />}
-                {collapsed.has(s.spanID) && <span className="shrink-0 rounded bg-panel-2 px-1 text-[10px] text-muted">+{r.children}</span>}
+                {collapsed.has(s.spanID) && <span className="shrink-0 rounded bg-panel-2 px-1 text-xs text-muted">+{r.children}</span>}
               </div>
               <div className="relative h-full flex-1 border-l border-line/60 mr-3">
                 {[0.25, 0.5, 0.75].map((f) => (
@@ -196,7 +196,7 @@ export function Waterfall({
                   ))}
                 </div>
                 <span
-                  className={`absolute top-1.5 whitespace-nowrap px-1 text-[10px] leading-4 ${place === "inside" ? "font-medium text-[#0b1020]" : "text-muted"}`}
+                  className={`absolute top-1.5 whitespace-nowrap px-1 text-[10px] leading-4 ${place === "inside" ? "font-medium text-panel" : "text-muted"}`}
                   style={
                     place === "after"
                       ? { left: `calc(${pct(s.startTime - t0 + s.duration)} + 2px)` }
