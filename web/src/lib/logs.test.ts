@@ -82,3 +82,15 @@ describe("tokenize", () => {
     ).toBe(msg);
   });
 });
+
+describe("filterPart", () => {
+  it("keeps the filter and drops the pipes", async () => {
+    const { filterPart } = await import("./logs");
+    expect(filterPart("service.name:=x type:=command | stats count() n")).toBe("service.name:=x type:=command");
+    expect(filterPart('-src_ip:in(service.name:=x test:=true | fields src_ip) type:=login | sort by (_time)')).toBe(
+      "-src_ip:in(service.name:=x test:=true | fields src_ip) type:=login",
+    );
+    expect(filterPart('_msg:"a | b" level:=error')).toBe('_msg:"a | b" level:=error');
+    expect(filterPart("error")).toBe("error");
+  });
+});

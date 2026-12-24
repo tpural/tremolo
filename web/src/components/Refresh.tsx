@@ -41,7 +41,8 @@ export function Refresh() {
       >
         <RefreshCw className={`size-4 ${fetching ? "motion-safe:animate-spin" : ""}`} />
         {/* Shown on phones too: that's where you most need to know the numbers are current. */}
-        <span className={`text-xs font-normal ${paused || stale ? "text-warn-ink" : ""}`}>{paused ? "Paused" : when}</span>
+        {/* On the narrowest phones the time picker needs the room; a paused or stale refresh still says so. */}
+        <span className={`text-xs font-normal ${paused || stale ? "text-warn-ink" : "max-[420px]:hidden"}`}>{paused ? "Paused" : when}</span>
       </button>
       <button
         type="button"

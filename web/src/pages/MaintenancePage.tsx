@@ -3,7 +3,8 @@ import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2, Wrench } from "l
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, can, type CalendarView, type Occurrence, type Period } from "../lib/api";
 import { useAlerts, useHosts, useMe } from "../lib/hooks";
-import { btn, ErrorNote, field, PageHeader } from "../components/ui";
+import { btn, ErrorNote, field } from "../components/ui";
+import { AlertsTabs } from "./AlertsPage";
 
 const input = field;
 const button = `${btn.base} ${btn.primary}`;
@@ -54,6 +55,8 @@ export function scope(p: Pick<Period, "rules" | "hosts">) {
 /** MaintenancePage is the calendar of maintenance: when alerts are held, once or on repeat. */
 export function MaintenancePage() {
   const me = useMe();
+  // Maintenance is a tab of Alerts: both silences and maintenance hold alerts on purpose.
+  const alerts = useAlerts();
   const editor = can(me.data?.role, "editor");
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [day, setDay] = useState(() => new Date(new Date().setHours(0, 0, 0, 0)));
@@ -75,7 +78,7 @@ export function MaintenancePage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <PageHeader title="Maintenance" />
+        <AlertsTabs snap={alerts.data} />
         <p className="max-w-4xl text-sm text-muted">
           While maintenance is on, the alerts it covers don't fire or notify; anything still wrong when it ends fires then, after the rule's{" "}
           <code className="font-mono">FOR</code>. Maintenance for whole hosts also shows them as in maintenance.

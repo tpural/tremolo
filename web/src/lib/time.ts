@@ -17,7 +17,7 @@ export function rangeSeconds(label: string): number {
 
 /** usesRange reports whether the page at path reads the time range, so the picker shows only there. */
 export function usesRange(path: string): boolean {
-  if (path === "/" || path === "/logs" || path === "/traces" || path === "/storage") return true;
+  if (path === "/hosts" || path === "/logs" || path === "/traces" || path === "/storage") return true;
   return ["/hosts/", "/d/", "/traces/", "/frontend/"].some((p) => path.startsWith(p));
 }
 

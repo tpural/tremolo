@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { rank, score, type JumpItem } from "./palette";
 
 const items: JumpItem[] = [
-  { label: "Hosts", group: "Pages", to: "/" },
+  { label: "Hosts", group: "Pages", to: "/hosts" },
   { label: "Logs", group: "Pages", to: "/logs", keywords: "search" },
   { label: "Alert history", group: "Pages", to: "/alerts/history" },
   { label: "Alerts", group: "Pages", to: "/alerts" },

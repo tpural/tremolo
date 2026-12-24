@@ -130,7 +130,7 @@ export function NotFound({ children = "There's no page at this address." }: { ch
     <EmptyState
       action={
         <Link to="/" className={button("secondary", "sm")}>
-          Go to Hosts
+          Go home
         </Link>
       }
     >

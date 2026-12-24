@@ -21,8 +21,8 @@ import {
   TriangleAlert,
   UserCheck,
 } from "lucide-react";
-import { useState } from "react";
-import { Link, NavLink } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router";
 import {
   api,
   can,
@@ -38,8 +38,9 @@ import {
   type TestRun,
 } from "../lib/api";
 import { ago, duration } from "../lib/format";
+import { labelLink, ruleLink } from "../lib/objectLinks";
 import { useAlerts, useMe, useOpenInvestigations } from "../lib/hooks";
-import { btn, button, EmptyState, ErrorNote, field, fieldSm, message, PageHeader, SectionHeader, seg, skeleton } from "../components/ui";
+import { btn, button, card, EmptyState, ErrorNote, field, fieldSm, message, PageHeader, SectionHeader, seg, skeleton } from "../components/ui";
 
 const SEVERITY: Record<Severity, { label: string; text: string; bg: string }> = {
   page: { label: "Page", text: "text-bad", bg: "bg-bad/15" },
@@ -90,19 +91,30 @@ function useAlertsPage() {
   return { alerts, snap: alerts.data, me: me.data, editor: can(me.data?.role, "editor") };
 }
 
-/** AlertsTabs heads the Alerts pages: what's firing, silences and history. */
-function AlertsTabs({ snap }: { snap?: AlertsSnapshot }) {
-  const guest = useMe().data?.role === "guest";
+/** AlertsTabs heads the Alerts pages: what's firing, what's held on purpose (silences and
+ * maintenance), and history. Editors get a way to the rules behind them. */
+export function AlertsTabs({ snap }: { snap?: AlertsSnapshot }) {
+  const me = useMe().data;
+  const guest = me?.role === "guest";
+  const editor = can(me?.role, "editor");
   const silences = snap?.silences?.length ?? 0;
   const tabs = [
     { to: "/alerts", label: "Firing", end: true },
     { to: "/alerts/silences", label: silences ? `Silences ${silences}` : "Silences" },
+    ...(editor ? [{ to: "/alerts/maintenance", label: "Maintenance" }] : []),
     { to: "/alerts/history", label: "History" },
   ];
   return (
     <div className="space-y-3">
       <PageHeader
         title="Alerts"
+        actions={
+          editor && (
+            <Link to="/rules" className={`${btn.base} ${btn.secondary} ${btn.sm}`}>
+              Alert rules
+            </Link>
+          )
+        }
         sub={
           snap &&
           !guest && (
@@ -136,9 +148,19 @@ export function AlertsPage() {
   const all = snap?.alerts ?? [];
   const active = onlyMine ? all.filter((a) => mine(a, me)) : all;
   const firing = active.filter((a) => a.state === "firing");
+  // What needs a person now, kept apart from what someone already has in hand.
+  const isHandled = (a: Alert) => Boolean(a.acked || a.silenced || a.maintenance);
+  const needs = firing.filter((a) => !isHandled(a));
+  const handled = firing.filter(isHandled);
+  const pending = active.filter((a) => a.state === "pending");
   const rules = snap?.rules ?? [];
   const broken = rules.filter((r) => r.error);
-  const loudest = worst(firing);
+  const loudest = worst(needs);
+  // A link to one alert (from an investigation) scrolls to it once the list has loaded.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (snap && hash.startsWith("#alert-")) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center" });
+  }, [snap, hash]);
 
   return (
     <div className="space-y-6">
@@ -151,18 +173,21 @@ export function AlertsPage() {
         </pre>
       )}
       {snap && (
-        <section className={`rounded-2xl border p-4 ${TONE[loudest]}`}>
+        <section className={`rounded-card border p-4 ${TONE[loudest]}`}>
           <div className="flex items-center gap-3">
-            {firing.length ? (
+            {needs.length ? (
               <CircleAlert className={`size-6 ${loudest === "none" ? "text-muted" : SEVERITY[loudest].text}`} />
             ) : (
-              <CircleCheck className="size-6 text-good" />
+              <CircleCheck className="size-6 text-good-ink" />
             )}
             <div>
-              <p className="font-semibold">{firing.length ? `${firing.length} firing` : "Nothing firing"}</p>
+              <p className="font-semibold">
+                {needs.length ? `${needs.length} need${needs.length === 1 ? "s" : ""} action` : firing.length ? "Everything firing is handled" : "Nothing firing"}
+              </p>
               <p className="text-sm text-muted">
                 {[
-                  active.length - firing.length && `${active.length - firing.length} pending`,
+                  handled.length && `${handled.length} handled`,
+                  pending.length && `${pending.length} pending`,
                   broken.length && (
                     <Link key="broken" to="/rules" className="text-bad underline">
                       {broken.length} rule{broken.length === 1 ? "" : "s"} failing
@@ -176,38 +201,50 @@ export function AlertsPage() {
                       {x}
                     </span>
                   ))}
-                {!(active.length - firing.length) && !broken.length && "Every rule ran cleanly."}
+                {!handled.length && !pending.length && !broken.length && "Every rule ran cleanly."}
               </p>
             </div>
+            {all.length > 0 && (
+              <div className={`${seg.wrap} ml-auto`}>
+                {[
+                  { label: `All ${all.length}`, mine: false },
+                  { label: `Mine ${all.filter((a) => mine(a, me)).length}`, mine: true },
+                ].map((t) => (
+                  <button key={t.label} type="button" onClick={() => setOnlyMine(t.mine)} aria-pressed={onlyMine === t.mine} className={seg.item}>
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          {all.length > 0 && (
-            <div className={`${seg.wrap} mt-3`}>
-              {[
-                { label: `All ${all.length}`, mine: false },
-                { label: `Mine ${all.filter((a) => mine(a, me)).length}`, mine: true },
-              ].map((t) => (
-                <button
-                  key={t.label}
-                  type="button"
-                  onClick={() => setOnlyMine(t.mine)}
-                  aria-pressed={onlyMine === t.mine}
-                  className={seg.item}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {active.length > 0 && (
-            <ul className="mt-1 divide-y divide-line/60">
-              {active.map((a) => (
-                <AlertRow key={a.id} alert={a} snap={snap} me={me} />
-              ))}
-            </ul>
-          )}
         </section>
       )}
+      {snap && (
+        <>
+          <AlertGroup title="Needs action" help="Firing, and nobody has acknowledged, silenced or scheduled maintenance for it." alerts={needs} snap={snap} me={me} />
+          <AlertGroup title="Handled" help="Still firing, but acknowledged, silenced or held by maintenance." alerts={handled} snap={snap} me={me} />
+          <AlertGroup title="Pending" help="Wrong now, but not for long enough yet to fire." alerts={pending} snap={snap} me={me} />
+        </>
+      )}
     </div>
+  );
+}
+
+/** AlertGroup is one kind of alert on the Alerts page; it hides when it has none. */
+function AlertGroup({ title, help, alerts, snap, me }: { title: string; help: string; alerts: Alert[]; snap: AlertsSnapshot; me?: Me }) {
+  if (!alerts.length) return null;
+  return (
+    <section className={`${card} p-4`} aria-label={title}>
+      <h2 className="flex items-baseline gap-2 text-base font-semibold">
+        {title} <span className="text-sm font-normal text-muted">{alerts.length}</span>
+      </h2>
+      <p className="text-xs text-muted">{help}</p>
+      <ul className="mt-1 divide-y divide-line/60">
+        {alerts.map((a) => (
+          <AlertRow key={a.id} alert={a} snap={snap} me={me} />
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -492,7 +529,8 @@ function AlertRow({ alert: a, snap, me }: { alert: Alert; snap: AlertsSnapshot; 
   const small = "inline-flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-xs hover:border-accent";
   return (
     <li
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm ${a.silenced || a.maintenance || a.state === "pending" ? "text-fg/85" : ""}`}
+      id={`alert-${a.id}`}
+      className={`flex scroll-mt-24 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm target:rounded-control target:bg-accent/8 ${a.silenced || a.maintenance || a.state === "pending" ? "text-fg/85" : ""}`}
     >
       <button
         type="button"
@@ -506,17 +544,33 @@ function AlertRow({ alert: a, snap, me }: { alert: Alert; snap: AlertsSnapshot; 
       </button>
       <SeverityBadge severity={a.severity} />
       <span className="font-medium">{a.summary}</span>
-      <span className="font-mono text-xs text-muted">{a.rule}</span>
+      {can(me?.role, "editor") ? (
+        <Link to={ruleLink(a.rule)} className="font-mono text-xs text-muted hover:text-accent hover:underline" title="This alert's rule">
+          {a.rule}
+        </Link>
+      ) : (
+        <span className="font-mono text-xs text-muted">{a.rule}</span>
+      )}
       <RunbookLink ids={snap.runbooks?.[a.rule]} />
       <Investigating alert={a.id} />
       {labels.length > 0 && (
         <span className="text-xs text-muted">
-          {labels.map(([k, v]) => (
-            <span key={k} className="mr-2">
-              <span className="text-tok-key">{k}=</span>
-              <span className="text-tok-str">{v}</span>
-            </span>
-          ))}
+          {labels.map(([k, v]) => {
+            const to = labelLink(k, v);
+            const value = <span className="text-tok-str">{v}</span>;
+            return (
+              <span key={k} className="mr-2">
+                <span className="text-tok-key">{k}=</span>
+                {to ? (
+                  <Link to={to} className="underline decoration-dotted underline-offset-2 hover:text-accent">
+                    {value}
+                  </Link>
+                ) : (
+                  value
+                )}
+              </span>
+            );
+          })}
         </span>
       )}
       {a.assignee && (

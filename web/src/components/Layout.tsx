@@ -10,7 +10,9 @@ import {
   CircleUser,
   Database,
   Globe,
+  House,
   LayoutDashboard,
+  LayoutGrid,
   LogOut,
   Menu,
   ScanSearch,
@@ -23,7 +25,6 @@ import {
   Sun,
   Users,
   Waypoints,
-  Wrench,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -46,16 +47,16 @@ function navClass({ isActive }: { isActive: boolean }) {
 
 /** guestPage reports whether a guest may open a page: only dashboards. The home page sends them to the first. */
 export function guestPage(pathname: string) {
-  return pathname === "/" || /^\/d\/[^/]+\/?$/.test(pathname);
+  return pathname === "/" || /^\/d(\/[^/]+)?\/?$/.test(pathname);
 }
 
-/** viewerPage reports whether a viewer may open a page: the Observe pages, dashboards and their profile. */
+/** viewerPage reports whether a viewer may open a page: Home, Infrastructure and Explore pages, dashboards and their profile. */
 export function viewerPage(pathname: string) {
   return (
     pathname === "/" ||
     /^\/(hosts|d|traces|frontend)\/[^/]+\/?$/.test(pathname) ||
     /^\/agents\/runs(\/[^/]+)?\/?$/.test(pathname) ||
-    /^\/(logs|traces|frontend|profile)\/?$/.test(pathname)
+    /^\/(logs|traces|frontend|profile|hosts|d)\/?$/.test(pathname)
   );
 }
 
@@ -212,7 +213,9 @@ function App() {
   const jumpItems = useMemo(() => {
     const v = version.data;
     const pages: [string, string, boolean, string?][] = [
-      ["Hosts", "/", !guest, "overview nodes servers"],
+      ["Home", "/", !guest, "overview status everything"],
+      ["Hosts", "/hosts", !guest, "nodes servers machines"],
+      ["Dashboards", "/d", true, "all list"],
       ["Logs", "/logs", true, "search"],
       ["Traces", "/traces", Boolean(v?.traces), "spans"],
       ["Frontend", "/frontend", !guest && (frontend.data?.length ?? 0) > 0, "browser web vitals"],
@@ -222,8 +225,8 @@ function App() {
       ["Alert history", "/alerts/history", Boolean(v?.alerts) && editor, "past resolved"],
       ["Investigations", "/investigations", Boolean(v?.alerts && v?.agents) && role !== "viewer", "agents"],
       ["Runbooks", "/runbooks", Boolean(v?.alerts) && role !== "viewer", "docs"],
-      ["Maintenance", "/maintenance", Boolean(v?.alerts) && editor, "calendar"],
-      ["Rules", "/rules", Boolean(v?.alerts) && editor, "alert rules starlark"],
+      ["Maintenance", "/alerts/maintenance", Boolean(v?.alerts) && editor, "calendar"],
+      ["Alert rules", "/rules", Boolean(v?.alerts) && editor, "alert rules starlark"],
       ["Notifications", "/notifications", Boolean(v?.alerts) && editor, "channels routing"],
       ["Agent controls", "/agents", Boolean(v?.alerts && v?.agents) && editor, "pause"],
       ["Users and teams", "/users", admin, "people roles"],
@@ -252,35 +255,12 @@ function App() {
     [],
   );
 
-  const observe = !guest && (
-    <>
-      <NavLink to={keep("/")} end className={navClass}>
-        <Server className="size-4" /> Hosts
-      </NavLink>
-      {(editor || admin) && (
-        <NavLink to={keep("/storage")} className={navClass}>
-          <Database className="size-4" /> Storage
-        </NavLink>
-      )}
-      <NavLink to={keep("/logs")} className={navClass}>
-        <ScrollText className="size-4" /> Logs
-      </NavLink>
-      {version.data?.traces && (
-        <NavLink to={keep("/traces")} className={navClass}>
-          <Waypoints className="size-4" /> Traces
-        </NavLink>
-      )}
-      {!guest && (frontend.data?.length ?? 0) > 0 && (
-        <NavLink to="/frontend" className={navClass}>
-          <Globe className="size-4" /> Frontend
-        </NavLink>
-      )}
-      {version.data?.agents && version.data?.traces && (
-        <NavLink to="/agents/runs" className={navClass}>
-          <Bot className="size-4" /> Agent runs
-        </NavLink>
-      )}
-    </>
+  // The sidebar follows the jobs: see the state (Home), respond, look at infrastructure,
+  // explore raw data, read dashboards, configure. Every item shows only where it applies.
+  const home = !guest && (
+    <NavLink to="/" end className={navClass}>
+      <House className="size-4" /> Home
+    </NavLink>
   );
   const respond = version.data?.alerts && me.data?.role !== "viewer" && !guest && (
     <>
@@ -300,19 +280,48 @@ function App() {
           </span>
         )}
       </NavLink>
-      {!guest && (
-        <NavLink to="/maintenance" className={navClass}>
-          <Wrench className="size-4" /> Maintenance
+    </>
+  );
+  const infrastructure = !guest && (
+    <>
+      <NavLink to={keep("/hosts")} className={navClass}>
+        <Server className="size-4" /> Hosts
+      </NavLink>
+      {(frontend.data?.length ?? 0) > 0 && (
+        <NavLink to="/frontend" className={navClass}>
+          <Globe className="size-4" /> Frontend
+        </NavLink>
+      )}
+      {(editor || admin) && (
+        <NavLink to={keep("/storage")} className={navClass}>
+          <Database className="size-4" /> Storage
+        </NavLink>
+      )}
+    </>
+  );
+  const explore = !guest && (
+    <>
+      <NavLink to={keep("/logs")} className={navClass}>
+        <ScrollText className="size-4" /> Logs
+      </NavLink>
+      {version.data?.traces && (
+        <NavLink to={keep("/traces")} className={navClass}>
+          <Waypoints className="size-4" /> Traces
+        </NavLink>
+      )}
+      {version.data?.agents && version.data?.traces && (
+        <NavLink to="/agents/runs" className={navClass}>
+          <Bot className="size-4" /> Agent runs
         </NavLink>
       )}
     </>
   );
   const configure = (editor || admin) && (
-    <Section title="Configure">
+    <Section title="Settings">
       {version.data?.alerts && (
         <>
           <NavLink to="/rules" className={navClass}>
-            <FileCode className="size-4" /> Rules
+            <FileCode className="size-4" /> Alert rules
           </NavLink>
           <NavLink to="/notifications" className={navClass}>
             <BellRing className="size-4" /> Notifications
@@ -336,7 +345,18 @@ function App() {
       )}
     </Section>
   );
-  const dashboardList = [...groups].map(([g, list]) => <Dashboards key={g} title={g} list={list} keep={keep} />);
+  const dashboardList = (
+    <>
+      <nav className="flex flex-col gap-0.5" aria-label="Dashboards">
+        <NavLink to="/d" end className={navClass}>
+          <LayoutGrid className="size-4" /> All dashboards
+        </NavLink>
+      </nav>
+      {[...groups].map(([g, list]) => (
+        <Dashboards key={g} title={g} list={list} keep={keep} />
+      ))}
+    </>
+  );
   const bottom = (
     <div className="mt-auto space-y-2">
       <UserMenu />
@@ -354,8 +374,10 @@ function App() {
             <span className="text-lg font-semibold tracking-tight">tremolo</span>
             {readOnly}
           </div>
-          {observe && <Section title="Observe">{observe}</Section>}
+          {home && <nav className="flex flex-col gap-0.5" aria-label="Home">{home}</nav>}
           {respond && <Section title="Respond">{respond}</Section>}
+          {infrastructure && <Section title="Infrastructure">{infrastructure}</Section>}
+          {explore && <Section title="Explore">{explore}</Section>}
           {dashboardList}
           {configure}
           {bottom}
@@ -380,6 +402,9 @@ function App() {
                 <X className="size-5" />
               </button>
             </div>
+            {respond && <Section title="Respond">{respond}</Section>}
+            {infrastructure && <Section title="Infrastructure">{infrastructure}</Section>}
+            {explore && <Section title="Explore">{explore}</Section>}
             {dashboardList}
             {configure}
             <button type="button" onClick={() => theme.choose(nextTheme)} className={`${navClass({ isActive: false })} sm:hidden`}>
@@ -467,15 +492,8 @@ function App() {
                 </button>
               </div>
             </div>
-            <nav
-              className="-mx-4 flex gap-1 overflow-x-auto px-4 text-sm whitespace-nowrap [scrollbar-width:none] md:hidden"
-              aria-label="Main"
-            >
-              {respond}
-              {observe}
-            </nav>
           </header>
-          <main key={loc.pathname} className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 md:px-6">
+          <main key={loc.pathname} className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 max-md:pb-24 md:px-6">
             {guest && loc.pathname === "/" ? (
               <GuestHome first={dashboards.data?.[0]?.id} loading={dashboards.isLoading} />
             ) : pageFor(me.data?.role, loc.pathname) ? (
@@ -488,6 +506,41 @@ function App() {
           </main>
         </div>
       </div>
+      {!guest && (
+        <TabBar alerts={respond ? badge : false} showAlerts={Boolean(respond)} onMore={() => setMore(true)} keep={keep} />
+      )}
     </ThemeContext.Provider>
+  );
+}
+
+/** TabBar is the phone's main navigation, at the bottom where a thumb reaches: the four places
+ * used most, and More for the rest. */
+function TabBar({ alerts, showAlerts, onMore, keep }: { alerts: ReactNode; showAlerts: boolean; onMore: () => void; keep: (to: string) => string }) {
+  const tab = ({ isActive }: { isActive: boolean }) =>
+    `relative flex flex-1 flex-col items-center gap-0.5 py-2 text-xs ${isActive ? "font-medium text-fg [&>svg]:text-accent" : "text-muted"}`;
+  return (
+    <nav
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      aria-label="Main"
+    >
+      <NavLink to="/" end className={tab}>
+        <House className="size-5" /> Home
+      </NavLink>
+      {showAlerts && (
+        <NavLink to="/alerts" className={tab}>
+          <Bell className="size-5" /> Alerts
+          {alerts && <span className="absolute top-1 left-1/2 ml-1.5">{alerts}</span>}
+        </NavLink>
+      )}
+      <NavLink to="/d" className={tab}>
+        <LayoutGrid className="size-5" /> Dashboards
+      </NavLink>
+      <NavLink to={keep("/logs")} className={tab}>
+        <ScrollText className="size-5" /> Logs
+      </NavLink>
+      <button type="button" onClick={onMore} className={tab({ isActive: false })} aria-label="More: everything else, settings, profile">
+        <Menu className="size-5" /> More
+      </button>
+    </nav>
   );
 }
