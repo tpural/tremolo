@@ -5,7 +5,11 @@ import { api, type LogEntry, type Panel as PanelSpec } from "../lib/api";
 import { builtins, emptyVars, fillLink, formatValue, legend, substitute } from "../lib/format";
 import { useKeep, useMe } from "../lib/hooks";
 import { PanelScopeContext, usePanelScope } from "../lib/panelScope";
+import { refreshFor, RefreshContext, useRefresh } from "../lib/refresh";
 import { step } from "../lib/time";
+import { useSeen } from "../lib/visible";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { inkFor, StatusIcon, type Level } from "./Status";
 import { ExpandedContext, ThemeContext } from "./theme";
 import { Narrower } from "./ui";
 import { LogBars, LogStats, LogTable } from "./LogPanels";
@@ -28,23 +32,27 @@ interface Props {
 // The map's shapes load only where there's a map.
 const CountriesPanel = lazy(() => import("./CountriesPanel"));
 
-const REFRESH = 30_000;
 const TERMINAL_LINES = 500;
 
 export function Panel({ dashboard = "", panel, vars, rangeSeconds }: Props) {
   const query = substitute(panel.query, { ...builtins(rangeSeconds), ...vars });
   const missing = emptyVars(panel.query, vars);
-  const span = { gridColumn: `span ${panel.width} / span ${panel.width}` };
+  // Widths are out of 12 on wide screens; tablets get two panels a row (index.css, .panel-grid).
+  const span = { "--w": panel.width, "--wm": panel.width >= 7 ? 6 : 3 } as React.CSSProperties;
   // A guest's reads go through the dashboard, which runs only its panels' queries.
   const guest = useMe().data?.role === "guest";
   const scope = guest && dashboard ? { dashboard, vars, rangeSeconds } : undefined;
   return (
     <PanelScopeContext value={scope}>
-      {panel.type === "status" ? (
-        <StatusPanel panel={panel} vars={vars} rangeSeconds={rangeSeconds} style={span} />
-      ) : (
-        <Framed dashboard={dashboard} panel={panel} vars={vars} rangeSeconds={rangeSeconds} query={query} missing={missing} span={span} />
-      )}
+      <RefreshContext value={refreshFor(rangeSeconds)}>
+        {panel.type === "status" ? (
+          <ErrorBoundary what={panel.title || "This check"} reset={query}>
+            <StatusPanel panel={panel} vars={vars} rangeSeconds={rangeSeconds} style={span} />
+          </ErrorBoundary>
+        ) : (
+          <Framed dashboard={dashboard} panel={panel} vars={vars} rangeSeconds={rangeSeconds} query={query} missing={missing} span={span} />
+        )}
+      </RefreshContext>
     </PanelScopeContext>
   );
 }
@@ -101,6 +109,8 @@ function Framed({
     if (expanded) requestAnimationFrame(() => toggleButton.current?.focus());
   };
   const Icon = expanded ? Minimize2 : Maximize2;
+  // Panels well below the screen load when you scroll towards them.
+  const seen = useSeen(box);
   return (
     <>
       {expanded && (
@@ -140,7 +150,10 @@ function Framed({
         )}
         {panel.help && <Help text={panel.help} full={expanded} />}
         <ExpandedContext.Provider value={expanded}>
-          {missing.length > 0 ? (
+          <ErrorBoundary what={panel.title ? `“${panel.title}”` : "This panel"} reset={query}>
+          {!seen ? (
+            <div className="h-40 rounded-lg bg-panel-2" aria-hidden />
+          ) : missing.length > 0 ? (
             <p className="py-10 text-center text-xs text-muted">Pick a {missing.join(" and ")} above, or open one from a list on this page.</p>
           ) : (
             <>
@@ -162,6 +175,7 @@ function Framed({
               {panel.type === "terminal" && <TerminalPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
             </>
           )}
+          </ErrorBoundary>
         </ExpandedContext.Provider>
       </section>
     </>
@@ -201,8 +215,8 @@ function Help({ text, full }: { text: string; full: boolean }) {
 export function Problem({ error }: { error: unknown }) {
   const client = useQueryClient();
   return (
-    <div role="alert" className="flex flex-col items-center gap-1.5 py-6 text-center text-xs">
-      <p className="max-w-prose break-words text-bad">
+    <div role="status" className="flex flex-col items-center gap-1.5 py-6 text-center text-xs">
+      <p className="max-w-prose break-words text-bad-ink">
         {error instanceof Error ? error.message : String(error)} <Narrower error={error} />
       </p>
       <button
@@ -223,6 +237,7 @@ export function Empty({ text }: { text?: string }) {
 }
 
 function TimeSeriesPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {
+  const refresh = useRefresh();
   const theme = useContext(ThemeContext);
   const scope = usePanelScope();
   const st = step(rangeSeconds);
@@ -232,7 +247,7 @@ function TimeSeriesPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; que
       const end = Math.floor(Date.now() / 1000 / st) * st;
       return api.range(query, end - rangeSeconds, end, st, signal, scope);
     },
-    refetchInterval: REFRESH,
+    refetchInterval: refresh,
     placeholderData: (prev) => prev,
   });
   if (q.error) return <Problem error={q.error} />;
@@ -252,18 +267,33 @@ function TimeSeriesPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; que
   );
 }
 
+/** statLevel is where a value sits against the panel's thresholds. */
+function statLevel(v: number, panel: PanelSpec): Level | undefined {
+  if (panel.bad != null && v >= panel.bad) return "bad";
+  if (panel.warn != null && v >= panel.warn) return "warn";
+  return undefined;
+}
+
 function statColor(v: number, panel: PanelSpec) {
-  if (panel.bad != null && v >= panel.bad) return "text-bad";
-  if (panel.warn != null && v >= panel.warn) return "text-warn";
-  return "text-fg";
+  const level = statLevel(v, panel);
+  return level ? inkFor(level) : "text-fg";
+}
+
+/** Crossed marks a value over a threshold with the level's icon, so it isn't colour alone. */
+function Crossed({ v, panel, className }: { v: number; panel: PanelSpec; className?: string }) {
+  const level = statLevel(v, panel);
+  if (!level) return null;
+  const limit = level === "bad" ? panel.bad! : panel.warn!;
+  return <StatusIcon level={level} className={className} label={`At or above ${formatValue(limit, panel.unit)}`} />;
 }
 
 function StatPanel({ panel, query }: { panel: PanelSpec; query: string }) {
+  const refresh = useRefresh();
   const scope = usePanelScope();
   const q = useQuery({
     queryKey: ["instant", query],
     queryFn: ({ signal }) => api.instant(query, undefined, signal, scope),
-    refetchInterval: REFRESH,
+    refetchInterval: refresh,
     placeholderData: (prev) => prev,
   });
   if (q.error) return <Problem error={q.error} />;
@@ -275,7 +305,10 @@ function StatPanel({ panel, query }: { panel: PanelSpec; query: string }) {
         const v = Number(s.value[1]);
         return (
           <div key={i}>
-            <p className={`text-3xl font-semibold tabular-nums ${statColor(v, panel)}`}>{formatValue(v, panel.unit)}</p>
+            <p className={`flex items-center gap-1.5 text-3xl font-semibold tabular-nums ${statColor(v, panel)}`}>
+              <Crossed v={v} panel={panel} className="size-5" />
+              {formatValue(v, panel.unit)}
+            </p>
             {q.data.length > 1 && <p className="text-xs text-muted">{legend(panel.legend, s.metric)}</p>}
           </div>
         );
@@ -285,11 +318,12 @@ function StatPanel({ panel, query }: { panel: PanelSpec; query: string }) {
 }
 
 function TablePanel({ panel, query }: { panel: PanelSpec; query: string }) {
+  const refresh = useRefresh();
   const scope = usePanelScope();
   const q = useQuery({
     queryKey: ["instant", query],
     queryFn: ({ signal }) => api.instant(query, undefined, signal, scope),
-    refetchInterval: REFRESH,
+    refetchInterval: refresh,
     placeholderData: (prev) => prev,
   });
   if (q.error) return <Problem error={q.error} />;
@@ -307,7 +341,12 @@ function TablePanel({ panel, query }: { panel: PanelSpec; query: string }) {
                 <td className="w-full max-w-0 truncate py-1.5 pr-3" title={legend(panel.legend, s.metric)}>
                   {legend(panel.legend, s.metric)}
                 </td>
-                <td className={`py-1.5 text-right font-mono tabular-nums ${statColor(v, panel)}`}>{formatValue(v, panel.unit)}</td>
+                <td className={`py-1.5 text-right font-mono tabular-nums ${statColor(v, panel)}`}>
+                  <span className="inline-flex items-center gap-1">
+                    <Crossed v={v} panel={panel} className="size-3.5" />
+                    {formatValue(v, panel.unit)}
+                  </span>
+                </td>
               </tr>
             );
           })}
@@ -318,6 +357,7 @@ function TablePanel({ panel, query }: { panel: PanelSpec; query: string }) {
 }
 
 function LogsPanel({ query, rangeSeconds, link, empty }: { query: string; rangeSeconds: number; link?: string; empty?: string }) {
+  const refresh = useRefresh();
   const keep = useKeep();
   const scope = usePanelScope();
   const q = useQuery({
@@ -326,7 +366,7 @@ function LogsPanel({ query, rangeSeconds, link, empty }: { query: string; rangeS
       const end = Math.floor(Date.now() / 1000);
       return api.logs(query, end - rangeSeconds, end, 200, signal, scope);
     },
-    refetchInterval: REFRESH,
+    refetchInterval: refresh,
     placeholderData: (prev) => prev,
   });
   if (q.error) return <Problem error={q.error} />;
@@ -340,6 +380,7 @@ function LogsPanel({ query, rangeSeconds, link, empty }: { query: string; rangeS
 }
 
 function TerminalPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {
+  const refresh = useRefresh();
   const scope = usePanelScope();
   const q = useQuery({
     queryKey: ["logs", query, rangeSeconds, TERMINAL_LINES],
@@ -347,7 +388,7 @@ function TerminalPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query
       const end = Math.floor(Date.now() / 1000);
       return api.logs(query, end - rangeSeconds, end, TERMINAL_LINES, signal, scope);
     },
-    refetchInterval: REFRESH,
+    refetchInterval: refresh,
     placeholderData: (prev) => prev,
   });
   if (q.error) return <Problem error={q.error} />;

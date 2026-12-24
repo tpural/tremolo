@@ -28,7 +28,7 @@ function Vitals({ app }: { app: FrontendApp }) {
               <dd className="text-sm text-muted">no data</dd>
             )}
             {m && (
-              <dd className="text-[11px] text-muted">
+              <dd className="text-xs text-muted">
                 from {m.samples} visit{m.samples === 1 ? "" : "s"}
               </dd>
             )}

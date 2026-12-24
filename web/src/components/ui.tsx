@@ -6,11 +6,11 @@ import { withRange } from "../lib/time";
 /** Shared look for controls, so every page's buttons, fields and badges match. */
 
 export const btn = {
-  base: "inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-60",
+  base: "inline-flex h-8 items-center justify-center gap-1.5 rounded-control px-3 text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-60",
   primary: "bg-accent text-on-accent hover:bg-accent/90",
-  secondary: "border border-line-strong/60 bg-panel text-fg hover:border-accent hover:bg-panel-2",
+  secondary: "border border-line-strong bg-panel text-fg hover:border-accent hover:bg-panel-2",
   quiet: "text-muted hover:bg-panel-2 hover:text-fg",
-  danger: "text-bad hover:bg-bad/10",
+  danger: "text-bad-ink hover:bg-bad/10",
   sm: "h-7 gap-1 px-2 text-xs",
   icon: "size-8 px-0",
 };
@@ -20,37 +20,41 @@ export function button(variant: "primary" | "secondary" | "quiet" | "danger", si
   return [btn.base, btn[variant], size ? btn[size] : ""].join(" ");
 }
 
+// Solid borders and a solid focus ring: both stay above 3:1 against the panel in either theme.
 export const field =
-  "h-8 rounded-md border border-line-strong/70 bg-panel px-2.5 text-sm text-fg placeholder:text-muted focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:opacity-60";
+  "h-8 rounded-control border border-line-strong bg-panel px-2.5 text-sm text-fg placeholder:text-muted focus:border-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-60";
 export const fieldSm = "h-7 px-2 text-xs";
 
 export const seg = {
   wrap: "inline-flex rounded-lg border border-line bg-panel p-0.5",
-  item: "rounded-md px-2.5 py-1 text-xs text-muted hover:text-fg aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-fg",
+  item: "rounded-control px-2.5 py-1 text-xs text-muted hover:text-fg aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-fg",
 };
 
-export const card = "rounded-xl border border-line bg-panel";
+export const card = "rounded-card border border-line bg-panel";
 export const row = "flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm";
 
 export const callout = {
-  base: "rounded-2xl border p-4",
+  base: "rounded-card border p-4",
   bad: "border-bad/40 bg-bad/5",
   warn: "border-warn/40 bg-warn/5",
   calm: "border-line bg-panel",
 };
 
-export const badge = "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide";
+// 12 px at the smallest: badges carry meaning, so they must stay readable on a phone.
+export const badge = "inline-flex items-center gap-1 rounded-control px-1.5 py-0.5 text-xs font-semibold";
 export const badgeTone = {
-  bad: "bg-bad/12 text-bad",
+  bad: "bg-bad/12 text-bad-ink",
   warn: "bg-warn/12 text-warn-ink",
   good: "bg-good/12 text-good-ink",
-  info: "bg-accent/12 text-accent",
+  // Info isn't the link colour, so a badge never looks clickable.
+  info: "bg-info/12 text-info-ink",
   sleep: "bg-sleep/12 text-sleep",
+  unknown: "border border-dashed border-unknown text-unknown",
   neutral: "border border-line text-muted",
 };
 
 export const pill = "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs";
-export const skeleton = "animate-pulse rounded-lg bg-panel-2";
+export const skeleton = "animate-pulse rounded-control bg-panel-2";
 
 /** useDocumentTitle names the browser tab after the page, e.g. "Logs · tremolo", while it's open. */
 export function useDocumentTitle(title: string | undefined) {

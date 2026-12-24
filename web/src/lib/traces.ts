@@ -222,10 +222,11 @@ export function ms(v: number): string {
   return `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
 }
 
-// Distinct, readable on both themes. Each service takes its hashed color unless another
-// service already has it, then the next free one; services keep their color for the session.
-// No reds: red means failure.
-const SERVICE_COLORS = ["#0ea5e9", "#8b5cf6", "#10b981", "#f59e0b", "#d946ef", "#f97316", "#84cc16", "#14b8a6", "#64748b", "#a16207"];
+// The theme's series colours (index.css), so they follow light and dark and stay apart with
+// colour blindness. Each service takes its hashed colour unless another service already has
+// it, then the next free one; services keep their colour for the session. No reds: red means
+// failure. Past six services colours repeat.
+const SERVICE_COLORS = [1, 2, 3, 4, 5, 6].map((n) => `var(--series-${n})`);
 const assigned = new Map<string, string>();
 
 function hash(s: string): number {

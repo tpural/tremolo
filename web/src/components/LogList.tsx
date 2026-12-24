@@ -122,7 +122,7 @@ const Row = memo(function Row({
         <button type="button" onClick={toggle} className="group flex min-w-0 flex-1 items-start gap-2 py-1 pr-2 text-left hover:bg-panel-2/70">
           <span className={`mt-0.5 h-4 w-1 shrink-0 rounded-full ${style.bar}`} />
           <span className="shrink-0 text-muted tabular-nums">{formatTime(e._time, withDate)}</span>
-          <span className={`mt-px shrink-0 rounded px-1 text-[10px] font-semibold leading-4 ${style.pill}`}>{style.label}</span>
+          <span className={`mt-px shrink-0 rounded px-1 text-xs font-semibold leading-4 ${style.pill}`}>{style.label}</span>
           {src && (
             <span className="hidden w-52 shrink-0 truncate text-accent/90 md:inline" title={src}>
               {src}

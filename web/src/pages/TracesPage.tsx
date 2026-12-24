@@ -69,12 +69,12 @@ function ServiceChips({ services }: { services: string[] }) {
   return (
     <span className="flex flex-wrap justify-end gap-1">
       {shown.map((s) => (
-        <span key={s} className="inline-flex items-center gap-1 rounded-full bg-panel-2 px-1.5 py-px text-[11px] text-muted">
+        <span key={s} className="inline-flex items-center gap-1 rounded-full bg-panel-2 px-1.5 py-px text-xs text-muted">
           <span className="size-1.5 rounded-full" style={{ background: serviceColor(s) }} />
           {s}
         </span>
       ))}
-      {services.length > shown.length && <span className="text-[11px] text-muted">+{services.length - shown.length}</span>}
+      {services.length > shown.length && <span className="text-xs text-muted">+{services.length - shown.length}</span>}
     </span>
   );
 }
@@ -95,12 +95,12 @@ function ResultRow({ t, max, href }: { t: TraceSummary; max: number; href: strin
           <span className="shrink-0 text-xs text-muted">{t.rootService}</span>
           <span className={`truncate text-sm font-medium ${t.rootError ? "text-bad" : ""}`}>{t.rootName || "(unnamed)"}</span>
           {t.errors > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-bad/15 px-1 text-[11px] text-bad">
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-bad/15 px-1 text-xs text-bad">
               <CircleAlert className="size-3" /> {t.errors}
             </span>
           )}
         </span>
-        <span className="mt-0.5 flex items-center gap-2 text-[11px] text-muted">
+        <span className="mt-0.5 flex items-center gap-2 text-xs text-muted">
           {t.spans} span{t.spans === 1 ? "" : "s"}
           <span className="md:hidden">· {ms(t.duration)}</span>
         </span>

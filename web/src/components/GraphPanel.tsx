@@ -9,6 +9,7 @@ import { useKeep } from "../lib/hooks";
 import { usePanelScope } from "../lib/panelScope";
 import { Empty, Problem } from "./Panel";
 import { field, fieldSm, seg } from "./ui";
+import { useRefresh } from "../lib/refresh";
 
 const ROWS = 2000; // the most a log query returns
 const SHOWN = 24; // dots drawn as a ring with lines; bigger clusters are bunched dots
@@ -20,6 +21,8 @@ const short = (s: string) => (s.length > LONGEST ? `${s.slice(0, LONGEST - 1)}â€
 
 /** GraphPanel draws log lines, each a link between two things, as a cluster of dots per group. Field values are only ever shown as text. */
 export function GraphPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {
+  // At least a minute: what these show changes when the Dagster jobs run, every few minutes.
+  const refresh = useRefresh(60_000);
   const fields = panel.graph as GraphFields;
   const scope = usePanelScope();
   const q = useQuery({
@@ -28,7 +31,7 @@ export function GraphPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; q
       const end = Math.floor(Date.now() / 1000);
       return api.rows(query, end - rangeSeconds, end, ROWS, signal, scope);
     },
-    refetchInterval: 60_000,
+    refetchInterval: refresh,
     placeholderData: (prev) => prev,
   });
   const groups = useMemo(() => clusters(q.data ?? [], fields), [q.data, fields]);
@@ -138,7 +141,7 @@ function RingView({ cluster, link, places, countries }: Props) {
                     {short(visible(n))}
                   </tspan>
                   {countries && (
-                    <tspan x={s.labelX} dy="1.2em" className="font-sans text-[11px]" style={{ fill: "var(--muted)" }}>
+                    <tspan x={s.labelX} dy="1.2em" className="font-sans text-xs" style={{ fill: "var(--muted)" }}>
                       {short(place(n))}
                     </tspan>
                   )}

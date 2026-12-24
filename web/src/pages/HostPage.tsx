@@ -24,6 +24,7 @@ export function HostPage() {
       <div>
         <PageHeader
           back={{ to: "/", label: "Hosts" }}
+          docTitle={name}
           title={
             <span className="flex items-center gap-3">
               {name}
@@ -110,7 +111,7 @@ function Strip({ power: p }: { power: Power }) {
           );
         })}
       </div>
-      <div className="mt-1 flex justify-between text-[11px] text-muted">
+      <div className="mt-1 flex justify-between text-xs text-muted">
         {days.map((d, i) => (
           <span key={i}>{i === POWER_DAYS ? "now" : new Date(d).toLocaleDateString(undefined, { weekday: "short" })}</span>
         ))}

@@ -432,7 +432,7 @@ function HeartbeatRow({ beat }: { beat: Heartbeat }) {
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
   const s = SEVERITY[severity] ?? SEVERITY.warn;
-  return <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${s.bg} ${s.text}`}>{s.label}</span>;
+  return <span className={`rounded px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${s.bg} ${s.text}`}>{s.label}</span>;
 }
 
 /** Progress shows where a firing alert has been sent and what comes next. */
@@ -441,7 +441,7 @@ function Progress({ alert: a }: { alert: Alert }) {
   if (a.state !== "firing" || !plan.length) return null;
   const started = Date.parse(a.escalating ?? a.firingSince ?? a.since);
   return (
-    <span className="flex w-full flex-wrap items-center gap-1.5 pl-1 text-[11px] text-muted">
+    <span className="flex w-full flex-wrap items-center gap-1.5 pl-1 text-xs text-muted">
       {plan.map((p) => {
         const sent = a.sent?.[p.key];
         const due = started + p.after / 1e6;
@@ -723,7 +723,7 @@ function RuleRow({ rule: r, firing, canRun }: { rule: Rule; firing: number; canR
       >
         {open ? <ChevronDown className="size-4 text-muted" /> : <ChevronRight className="size-4 text-muted" />}
         <span className="font-mono font-medium">{r.name}</span>
-        <span className="rounded border border-line px-1 text-[10px] uppercase tracking-wide text-muted">
+        <span className="rounded border border-line px-1 text-xs uppercase tracking-wide text-muted">
           {r.origin === "editor" ? `v${r.version}` : r.origin === "builtin" ? "built-in" : "file"}
         </span>
         {firing > 0 && <span className="text-xs text-bad">{firing} active</span>}
