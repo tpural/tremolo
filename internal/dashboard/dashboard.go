@@ -149,13 +149,15 @@ type GraphFields struct {
 type Column struct {
 	Field string `json:"field"`
 	Title string `json:"title"`
-	// Format is text (default), time, country (of an IP address), badge, or a panel unit such as short or ms.
+	// Format is text (default), time, country (of an IP address), badge, tags (a list
+	// split at " · ", each a chip), bar (a number with a bar sized against the
+	// column's largest), or a panel unit such as short or ms.
 	Format string `json:"format,omitempty"`
 	// Link makes the value a link built from the row's fields, as Panel.Link.
 	Link string `json:"link,omitempty"`
 	// Copy, on a table, adds buttons that copy a value or the whole column.
 	Copy bool `json:"copy,omitempty"`
-	// Highlight lists the values a badge makes stand out.
+	// Highlight lists the values a badge or tag makes stand out.
 	Highlight []string `json:"highlight,omitempty"`
 	Warn      *float64 `json:"warn,omitempty"`
 	Bad       *float64 `json:"bad,omitempty"`
@@ -183,7 +185,7 @@ type Check struct {
 var (
 	panelTypes = []string{"timeseries", "stat", "table", "logs", "terminal", "countries", "graph", "summary", "status", "live"}
 	sources    = []string{"", "metrics", "logs"}
-	formats    = []string{"", "text", "time", "country", "badge", "short", "percent", "percentunit", "bytes", "bytes/s", "seconds", "ms", "celsius"}
+	formats    = []string{"", "text", "time", "country", "badge", "tags", "bar", "short", "percent", "percentunit", "bytes", "bytes/s", "seconds", "ms", "celsius"}
 	// ranges are the ones the page's picker offers.
 	ranges = []string{"", "15m", "1h", "6h", "24h", "7d", "30d", "90d", "1y"}
 )

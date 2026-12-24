@@ -108,10 +108,10 @@ detail:
 | Column key | Meaning |
 |---|---|
 | `field`, `title` | The row's field, and its heading |
-| `format` | `text` (default), `time`, `country` (of an IP address), `badge`, or any `unit` |
+| `format` | `text` (default), `time`, `country` (of an IP address), `badge`, `tags` (a list split at ` · `, each item a chip), `bar` (a number with a bar sized against the column's largest), or any `unit` |
 | `link` | Makes the value a link, as a panel's `link` |
 | `copy` | On a table, adds buttons that copy a value or the whole column |
-| `highlight` | The values a `badge` makes stand out |
+| `highlight` | The values a `badge` or `tags` item makes stand out |
 | `warn` / `bad` | Thresholds that color the value |
 
 Values are always shown as text.

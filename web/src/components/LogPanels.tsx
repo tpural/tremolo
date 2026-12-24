@@ -66,10 +66,40 @@ function localTime(iso: string) {
   return new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-/** Value draws one field of a row as its column says. */
-export function Value({ column: c, row, countries }: { column: Column; row: LogEntry; countries?: Record<string, string> }) {
+/** TAG_SEP splits a tags value: the list separator the dashboards' queries write. */
+export const TAG_SEP = " \u00b7 ";
+
+/** Value draws one field of a row as its column says. `max`, for a bar, is the column's largest value. */
+export function Value({ column: c, row, countries, max }: { column: Column; row: LogEntry; countries?: Record<string, string>; max?: number }) {
   const v = row[c.field];
   if (v === undefined || v === "") return <span className="text-muted">–</span>;
+  if (c.format === "tags") {
+    return (
+      <span className="inline-flex flex-wrap gap-1">
+        {v.split(TAG_SEP).filter(Boolean).map((t, i) => (
+          <span key={i} className={`whitespace-nowrap rounded-control px-1.5 py-0.5 text-xs font-medium ${c.highlight?.includes(t) ? badgeTone.warn : badgeTone.neutral}`}>
+            {visible(t)}
+          </span>
+        ))}
+      </span>
+    );
+  }
+  if (c.format === "bar") {
+    const n = Number(v);
+    if (Number.isNaN(n)) return <>{visible(v)}</>;
+    // The number carries the value; the bar only compares it with the rest of the column.
+    const share = max && max > 0 ? Math.max(0.02, Math.min(1, n / max)) : 0;
+    return (
+      <span className="inline-flex items-center gap-2">
+        {max ? (
+          <span className="h-1.5 w-16 overflow-hidden rounded-full bg-panel-2" aria-hidden>
+            <span className="block h-full rounded-full bg-accent/70" style={{ width: `${share * 100}%` }} />
+          </span>
+        ) : null}
+        <span>{formatValue(n, "short")}</span>
+      </span>
+    );
+  }
   if (c.format === "country") return <>{countries ? countryName(countries[v] ?? "") : "…"}</>;
   if (c.format === "badge") {
     // Highlighted values are the ones to notice ("Got in", "Human"): amber, never the link colour.
@@ -154,8 +184,10 @@ export function LogTable({ panel, query, rangeSeconds }: Props) {
   if (q.error) return <Problem error={q.error} />;
   if (!q.data) return <div className="h-24 animate-pulse rounded-lg bg-panel-2" />;
   if (!q.data.length) return <Empty text={panel.empty} />;
-  const cell = (c: Column, row: LogEntry): ReactNode => {
-    const value = <Value column={c} row={row} countries={countries} />;
+  const largest = (c: Column) => Math.max(0, ...q.data!.map((r) => Number(r[c.field])).filter((n) => !Number.isNaN(n)));
+  const maxes = columns.map((c) => (c.format === "bar" ? largest(c) : undefined));
+  const cell = (c: Column, row: LogEntry, n: number): ReactNode => {
+    const value = <Value column={c} row={row} countries={countries} max={maxes[n]} />;
     const to = c.link && row[c.field] ? fillLink(c.link, row) : undefined;
     if (!to) return value;
     return (
@@ -203,7 +235,7 @@ export function LogTable({ panel, query, rangeSeconds }: Props) {
                   className={`break-words align-top md:py-2 md:pr-4 md:last:pr-0 ${isNumber(c) ? "tabular-nums md:text-right" : ""} ${row[c.field] ? "" : "max-md:hidden"} ${tone(c, row[c.field])}`}
                 >
                   {n > 0 && <span className="text-xs text-muted md:hidden">{c.title} </span>}
-                  {c.copy ? <span className="font-mono text-xs break-all">{cell(c, row)}</span> : cell(c, row)}
+                  {c.copy ? <span className="font-mono text-xs break-all">{cell(c, row, n)}</span> : cell(c, row, n)}
                   {c.copy && row[c.field] && <CopyIcon label={`Copy ${c.title.toLowerCase()}`} text={row[c.field]} />}
                 </td>
               ))}
