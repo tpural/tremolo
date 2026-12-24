@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { Column, LogEntry } from "../lib/api";
 import { Value } from "./LogPanels";
 
-const draw = (column: Partial<Column>, row: LogEntry, countries?: Record<string, string>) =>
-  renderToStaticMarkup(<Value column={{ field: "f", title: "F", ...column }} row={row} countries={countries} />);
+const draw = (column: Partial<Column>, row: LogEntry, countries?: Record<string, string>, max?: number) =>
+  renderToStaticMarkup(<Value column={{ field: "f", title: "F", ...column }} row={row} countries={countries} max={max} />);
 
 describe("Value", () => {
   it("shows hostile text as text in every format", () => {
-    for (const format of ["text", "badge", "short", "time", "country"]) {
+    for (const format of ["text", "badge", "tags", "bar", "short", "time", "country"]) {
       expect(draw({ format }, { f: "<img src=x onerror=alert(1)>" }, {})).not.toContain("<img");
     }
   });
@@ -28,6 +28,22 @@ describe("Value", () => {
     expect(draw({ format: "badge", highlight: ["Human"] }, { f: "Bot" })).not.toContain("text-warn-ink");
     // Never the link colour: a highlighted badge isn't a link.
     expect(draw({ format: "badge", highlight: ["Human"] }, { f: "Human" })).not.toContain("text-accent");
+  });
+});
+
+describe("tags and bars", () => {
+  it("draws each item of a list as a chip, highlighting the ones to notice", () => {
+    const html = draw({ format: "tags", highlight: ["Same SSH key"] }, { f: "Same SSH key \u00b7 Same commands" });
+    expect(html.match(/rounded-control/g)).toHaveLength(2);
+    expect(html).toContain("Same commands");
+    expect(html.split("Same commands")[0]).toContain("text-warn-ink");
+  });
+  it("sizes a bar against the column's largest, and always says the number", () => {
+    expect(draw({ format: "bar" }, { f: "487" }, undefined, 487)).toContain("width:100%");
+    expect(draw({ format: "bar" }, { f: "2" }, undefined, 487)).toContain("width:2%");
+    expect(draw({ format: "bar" }, { f: "1200" }, undefined, 1200)).toContain("1.2K");
+    // Without a column to compare with (a stat), just the number.
+    expect(draw({ format: "bar" }, { f: "15" })).toBe("<span class=\"inline-flex items-center gap-2\"><span>15</span></span>");
   });
 });
 

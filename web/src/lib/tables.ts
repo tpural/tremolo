@@ -7,7 +7,7 @@ export interface Sort {
   dir: SortDir;
 }
 
-const TEXT = new Set(["", "text", "time", "country", "badge"]);
+const TEXT = new Set(["", "text", "time", "country", "badge", "tags"]);
 
 /** numeric is whether a column holds numbers, which line up right and sort by value. */
 export function numeric(c: Column): boolean {
