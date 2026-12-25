@@ -29,7 +29,7 @@ dashboards:
 | Panel key | Meaning |
 |---|---|
 | `type` | `timeseries` (default), `stat`, `table`, `logs`, `terminal`, `countries`, `graph`, `summary`, `status` or `live` |
-| `help` | A line of text under the title |
+| `help` | What the panel shows and how to read it, behind a (?) button by the title (written out under the title when the panel fills the screen, or has no title) |
 | `empty` | What to say instead of "No data" |
 | `query` | MetricsQL/PromQL, or LogsQL for `logs`, `terminal`, `countries`, `graph`, `summary` and `live` panels and with `source: logs`. Variables such as `$host` are filled in (see below). |
 | `source` | For `timeseries`, `stat` and `table` panels: `metrics` (default) or `logs` (below) |
@@ -40,6 +40,8 @@ dashboards:
 | `width` | Columns out of 12 (default 6) |
 | `stack` | Stack timeseries areas |
 | `warn` / `bad` | Thresholds that color `stat` and `table` values |
+| `compare` | For `stat` panels: each number's change from the period of the same length just before the range ("up 12% vs previous 7d"). From metrics it's the query at the start of the range ("vs 7d ago"), which is the period before for queries over `$__range` |
+| `spark` | For `stat` panels from metrics: a small line of each value over the range, for its shape |
 | `terminal` | For `terminal` panels: the log fields to draw (below) |
 | `field` | For `countries` panels: the log field holding an IP address |
 | `graph` | For `graph` panels: the log fields to draw (below) |
@@ -90,7 +92,8 @@ detail:
 
 - `timeseries` counts matching lines as bars. The query must be a filter, without pipes.
 - `stat` shows `columns` of the first row side by side, usually from a `stats` pipe.
-- `table` shows a row per result, in the query's order, at most 200. On phones rows stack.
+- `table` shows a row per result, in the query's order, at most 200. Past that it says so above the table, with how many there are in all. On phones rows stack.
+- Some words can't name a field in LogsQL, because VictoriaLogs reads them as part of the query: `stats ... as group` fails, so call it `grp` or `team`.
 
 ```yaml
       - title: Who signed in
@@ -112,7 +115,10 @@ detail:
 | `link` | Makes the value a link, as a panel's `link` |
 | `copy` | On a table, adds buttons that copy a value or the whole column |
 | `highlight` | The values a `badge` or `tags` item makes stand out |
+| `tones` | Puts `badge` or `tags` values on the status scale, with its colour and icon: `{Right: good, Wrong: bad}`. Levels are `bad`, `warn`, `good`, `info`, `sleep` and `unknown`; any other level, or a value it doesn't name, stays plain. Wins over `highlight` |
 | `warn` / `bad` | Thresholds that color the value |
+
+In a `{...}` column, quote a title with `?`, `:` or `,` in it (`title: "Right?"`): unquoted, the YAML doesn't parse, and a dashboard that doesn't parse stops tremolo from starting. `tremolo check` finds it first.
 
 Values are always shown as text.
 
