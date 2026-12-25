@@ -13,7 +13,31 @@ import { bucket, perBucket, RANGES, lastWords } from "../lib/time";
 import { Empty, Problem } from "./Panel";
 import { ThemeContext } from "./theme";
 import { TimeChart } from "./TimeChart";
+import { StatusIcon, type Level } from "./Status";
+import { ChangeNote } from "./StatExtras";
 import { badgeTone } from "./ui";
+
+const LEVELS = new Set<string>(["bad", "warn", "good", "info", "sleep", "unknown"]);
+
+/** toneOf is a badge or tag value's level from its column's tones, if it names a known one. */
+export function toneOf(c: Column, v: string): Level | undefined {
+  const t = c.tones?.[v];
+  return t && LEVELS.has(t) ? (t as Level) : undefined;
+}
+
+/** Chip is one badge or tag: in its tone's colour with its icon (so never colour alone), highlighted, or plain. */
+function Chip({ column: c, value: v, wrap = false }: { column: Column; value: string; wrap?: boolean }) {
+  const level = toneOf(c, v);
+  const look = level ? badgeTone[level] : c.highlight?.includes(v) ? badgeTone.warn : badgeTone.neutral;
+  return (
+    <span
+      className={`inline-flex max-w-full items-center gap-1 rounded-control ${wrap ? "" : "whitespace-nowrap"} px-1.5 py-0.5 text-xs font-medium ${look}`}
+    >
+      {level && <StatusIcon level={level} label="" className="size-3" />}
+      {visible(v)}
+    </span>
+  );
+}
 
 /** Panels whose numbers, rows and bars come from a LogsQL query. Field values are only ever shown as text. */
 
@@ -25,16 +49,19 @@ interface Props {
 
 const ROWS = 200;
 
-function useRows(query: string, rangeSeconds: number, limit: number) {
+/** useRows reads a query's rows over the range, or with `earlier` the same length of time just before it. */
+function useRows(query: string, rangeSeconds: number, limit: number, earlier = false, enabled = true) {
   const scope = usePanelScope();
   const refresh = useRefresh();
   return useQuery({
-    queryKey: ["rows", query, rangeSeconds, limit],
+    queryKey: ["rows", query, rangeSeconds, limit, earlier],
     queryFn: ({ signal }) => {
-      const end = Math.floor(Date.now() / 1000);
+      const end = Math.floor(Date.now() / 1000) - (earlier ? rangeSeconds : 0);
       return api.rows(query, end - rangeSeconds, end, limit, signal, scope);
     },
-    refetchInterval: refresh,
+    enabled,
+    // The period before changes slowly: once a minute is plenty.
+    refetchInterval: earlier && refresh ? Math.max(refresh, 60_000) : refresh,
     placeholderData: (prev) => prev,
   });
 }
@@ -77,9 +104,7 @@ export function Value({ column: c, row, countries, max }: { column: Column; row:
     return (
       <span className="inline-flex flex-wrap gap-1">
         {v.split(TAG_SEP).filter(Boolean).map((t, i) => (
-          <span key={i} className={`whitespace-nowrap rounded-control px-1.5 py-0.5 text-xs font-medium ${c.highlight?.includes(t) ? badgeTone.warn : badgeTone.neutral}`}>
-            {visible(t)}
-          </span>
+          <Chip key={i} column={c} value={t} />
         ))}
       </span>
     );
@@ -103,7 +128,8 @@ export function Value({ column: c, row, countries, max }: { column: Column; row:
   if (c.format === "country") return <>{countries ? countryName(countries[v] ?? "") : "…"}</>;
   if (c.format === "badge") {
     // Highlighted values are the ones to notice ("Got in", "Human"): amber, never the link colour.
-    return <span className={`inline-block max-w-full rounded-control ${v.length < 24 ? "whitespace-nowrap" : ""} px-1.5 py-0.5 text-xs font-medium ${c.highlight?.includes(v) ? badgeTone.warn : badgeTone.neutral}`}>{visible(v)}</span>;
+    // A tone puts the value on the status scale instead ("Right" good, "Wrong" bad).
+    return <Chip column={c} value={v} wrap={v.length >= 24} />;
   }
   if (c.format === "time") {
     if (Number.isNaN(Date.parse(v)) || Date.parse(v) <= 0) return <span className="text-muted">–</span>;
@@ -143,7 +169,9 @@ function CopyIcon({ text, label }: { text: string; label: string }) {
 export function LogStats({ panel, query, rangeSeconds }: Props) {
   const columns = panel.columns ?? [];
   const q = useRows(query, rangeSeconds, 1);
+  const before = useRows(query, rangeSeconds, 1, true, !!panel.compare);
   const row = q.data?.[0] ?? {};
+  const prev = before.data?.[0];
   const countries = useCountries(columns, [row]);
   const range = RANGES.find((r) => r.seconds === rangeSeconds);
   if (q.error) return <Problem error={q.error} />;
@@ -159,6 +187,14 @@ export function LogStats({ panel, query, rangeSeconds }: Props) {
             <dd className={`min-w-0 break-words font-semibold ${isNumber(c) ? "text-2xl" : "pt-1 text-sm leading-6"} ${tone(c, row[c.field])}`}>
               <Value column={c} row={row} countries={countries} />
               {tone(c, row[c.field]) && <TriangleAlert className="ml-1.5 inline size-4 align-baseline" aria-label="needs a look" />}
+              {panel.compare && isNumber(c) && row[c.field] !== undefined && (
+                <ChangeNote
+                  now={Number(row[c.field])}
+                  before={prev ? Number(prev[c.field] ?? 0) : undefined}
+                  unit={c.format}
+                  rangeSeconds={rangeSeconds}
+                />
+              )}
             </dd>
           </div>
         ))}
@@ -168,11 +204,21 @@ export function LogStats({ panel, query, rangeSeconds }: Props) {
   );
 }
 
+/** cappedWords says a table shows only its first rows, and of how many when that's known. */
+export function cappedWords(shown: number, total: number): string {
+  const rest = "Narrow the time range or the query to see the rest; sorting only reorders these.";
+  return Number.isFinite(total) && total > shown ? `Showing the first ${shown} of ${formatValue(total, "short")}. ${rest}` : `Showing only the first ${shown}. ${rest}`;
+}
+
 /** LogTable is a row per result of a query, with named columns. On phones each row stacks. */
 export function LogTable({ panel, query, rangeSeconds }: Props) {
   const keep = useKeep();
   const columns = panel.columns ?? [];
   const q = useRows(query, rangeSeconds, ROWS);
+  // Past the cap, how many there are in all (a guest may not run this extra query: then it's just "the first").
+  const capped = (q.data?.length ?? 0) >= ROWS;
+  const all = useRows(`${query} | stats count() rows`, rangeSeconds, 1, false, capped);
+  const total = Number(all.data?.[0]?.rows);
   const countries = useCountries(columns, q.data ?? []);
   // Rows come in the query's order until a heading is clicked.
   const [sort, setSort] = useState<Sort | null>(null);
@@ -198,6 +244,7 @@ export function LogTable({ panel, query, rangeSeconds }: Props) {
   };
   return (
     <div className="max-h-[32rem] overflow-auto" data-grow>
+      {capped && <p className="pb-2 text-xs text-muted">{cappedWords(ROWS, total)}</p>}
       <table className="w-full text-sm max-md:block">
         <thead className="sticky top-0 z-[1] bg-panel max-md:sr-only">
           <tr className="border-b border-line text-left text-xs text-muted">
@@ -243,7 +290,6 @@ export function LogTable({ panel, query, rangeSeconds }: Props) {
           ))}
         </tbody>
       </table>
-      {q.data.length >= ROWS && <p className="pt-2 text-xs text-muted">Only the first {ROWS} are shown.</p>}
     </div>
   );
 }

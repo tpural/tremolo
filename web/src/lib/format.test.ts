@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anchor, visible, duration, emptyVars, fillLink, formatValue, legend, substitute } from "./format";
+import { anchor, change, visible, duration, emptyVars, fillLink, formatValue, legend, substitute } from "./format";
 import { parseLogLines } from "./api";
 import { step } from "./time";
 
@@ -187,5 +187,16 @@ describe("visible", () => {
     expect(visible("a\tb\r\nc")).toBe("a\tb\nc");
     expect(visible("50%\rdone")).toBe("50%\\rdone");
     expect(visible("ls -la /tmp ü 日本")).toBe("ls -la /tmp ü 日本");
+  });
+});
+
+describe("change", () => {
+  it("says which way a number moved, by how much", () => {
+    expect(change(120, 100)).toEqual({ dir: "up", words: "up 20%" });
+    expect(change(97, 100)).toEqual({ dir: "down", words: "down 3.0%" });
+    expect(change(5, 5)).toEqual({ dir: "same", words: "no change" });
+    expect(change(4, 0)).toEqual({ dir: "up", words: "up from 0" });
+    expect(change(100001, 100000)).toEqual({ dir: "up", words: "up 1" });
+    expect(change(NaN, 1)).toBeUndefined();
   });
 });

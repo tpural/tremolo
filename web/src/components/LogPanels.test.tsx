@@ -1,12 +1,25 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Column, LogEntry } from "../lib/api";
-import { Value } from "./LogPanels";
+import { cappedWords, Value } from "./LogPanels";
 
 const draw = (column: Partial<Column>, row: LogEntry, countries?: Record<string, string>, max?: number) =>
   renderToStaticMarkup(<Value column={{ field: "f", title: "F", ...column }} row={row} countries={countries} max={max} />);
 
 describe("Value", () => {
+  it("puts toned values on the status scale, with an icon as well as a colour", () => {
+    const tones = { Right: "good", Wrong: "bad", Odd: "purple" };
+    const right = draw({ format: "badge", tones }, { f: "Right" });
+    expect(right).toContain("text-good-ink");
+    expect(right).toContain("<svg");
+    expect(draw({ format: "badge", tones }, { f: "Wrong" })).toContain("text-bad-ink");
+    // A level nobody knows, or a value without a tone, stays plain.
+    expect(draw({ format: "badge", tones }, { f: "Odd" })).not.toContain("<svg");
+    expect(draw({ format: "badge", tones }, { f: "Other" })).toContain("text-muted");
+    // A tone wins over a highlight; tags take tones too.
+    expect(draw({ format: "badge", tones, highlight: ["Wrong"] }, { f: "Wrong" })).not.toContain("text-warn-ink");
+    expect(draw({ format: "tags", tones }, { f: "Right \u00b7 Other" })).toContain("text-good-ink");
+  });
   it("shows hostile text as text in every format", () => {
     for (const format of ["text", "badge", "tags", "bar", "short", "time", "country"]) {
       expect(draw({ format }, { f: "<img src=x onerror=alert(1)>" }, {})).not.toContain("<img");
@@ -51,5 +64,13 @@ describe("Value with control characters", () => {
   it("shows an escape sequence or a right-to-left override instead of acting on it", () => {
     expect(draw({}, { f: "\u001b[2J\u202eevil" })).toBe("\\x1b[2J\\u202eevil");
     expect(draw({ format: "badge" }, { f: "ro\u200bot" })).toContain("ro\\u200bot");
+  });
+});
+
+describe("cappedWords", () => {
+  it("says how many a capped table leaves out, when it knows", () => {
+    expect(cappedWords(200, 828)).toMatch(/^Showing the first 200 of 828\./);
+    expect(cappedWords(200, NaN)).toMatch(/^Showing only the first 200\./);
+    expect(cappedWords(200, 200)).toMatch(/^Showing only the first 200\./);
   });
 });

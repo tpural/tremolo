@@ -476,6 +476,10 @@ export interface Panel {
   stack?: boolean;
   warn?: number;
   bad?: number;
+  /** Stat panels: each number's change from the period just before the range. */
+  compare?: boolean;
+  /** Stat panels from metrics: a small line of the value over the range. */
+  spark?: boolean;
 }
 
 export interface Dashboard {
@@ -528,6 +532,8 @@ export interface Column {
   /** Tables: buttons that copy a value or the whole column. */
   copy?: boolean;
   highlight?: string[];
+  /** Badges and tags: a value's level on the status scale (bad, warn, good, info, sleep, unknown). */
+  tones?: Record<string, string>;
   warn?: number;
   bad?: number;
 }

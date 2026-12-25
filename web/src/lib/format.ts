@@ -158,3 +158,23 @@ export function visible(text: string): string {
     .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, (c) => (c === "\r" ? "\\r" : `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`))
     .replace(/[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
+
+/** Change is how a number moved from the period before: its direction and a few words. */
+export interface Change {
+  dir: "up" | "down" | "same";
+  words: string;
+}
+
+/**
+ * change says how `now` differs from `before`, the same count over the period just before:
+ * a percentage when there's a base to compare with, else the plain difference.
+ */
+export function change(now: number, before: number, unit = "short"): Change | undefined {
+  if (!Number.isFinite(now) || !Number.isFinite(before)) return undefined;
+  if (now === before) return { dir: "same", words: "no change" };
+  const dir = now > before ? "up" : "down";
+  if (before === 0) return { dir, words: `${dir} from ${formatValue(0, unit)}` };
+  const pct = Math.abs((now - before) / before) * 100;
+  const shown = pct >= 10 ? pct.toFixed(0) : pct.toFixed(1);
+  return { dir, words: shown === "0.0" ? `${dir} ${formatValue(Math.abs(now - before), unit)}` : `${dir} ${shown}%` };
+}

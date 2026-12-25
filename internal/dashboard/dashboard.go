@@ -94,6 +94,12 @@ type Panel struct {
 	// Thresholds color stat panels: warn at or above Warn, bad at or above Bad.
 	Warn *float64 `json:"warn,omitempty"`
 	Bad  *float64 `json:"bad,omitempty"`
+	// Compare, on a stat panel, shows each number's change from the period of the
+	// same length just before the time range.
+	Compare bool `json:"compare,omitempty"`
+	// Spark, on a stat panel from metrics, draws a small line of the value over
+	// the time range under it.
+	Spark bool `json:"spark,omitempty"`
 	// Terminal names the log fields a terminal panel draws.
 	Terminal *TerminalFields `json:"terminal,omitempty"`
 	// Graph names the log fields a graph panel draws.
@@ -159,8 +165,12 @@ type Column struct {
 	Copy bool `json:"copy,omitempty"`
 	// Highlight lists the values a badge or tag makes stand out.
 	Highlight []string `json:"highlight,omitempty"`
-	Warn      *float64 `json:"warn,omitempty"`
-	Bad       *float64 `json:"bad,omitempty"`
+	// Tones gives a badge or tag value a level of the status scale, shown with
+	// its colour and icon: bad, warn, good, info, sleep or unknown. A value it
+	// doesn't name, or a level it doesn't know, stays plain. It wins over Highlight.
+	Tones map[string]string `json:"tones,omitempty"`
+	Warn  *float64          `json:"warn,omitempty"`
+	Bad   *float64          `json:"bad,omitempty"`
 }
 
 // Check is one thing a status panel watches: a number that's a problem when
