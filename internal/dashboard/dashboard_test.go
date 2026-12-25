@@ -257,3 +257,45 @@ panels:
 		}
 	}
 }
+
+// Compare, Spark and Tones are optional, and a tone level nobody knows doesn't
+// stop a dashboard from loading: the page just shows that value plainly.
+func TestCompareSparkAndTones(t *testing.T) {
+	d, err := Parse([]byte(`
+id: runs
+title: Runs
+panels:
+  - {title: Up, type: stat, query: up, compare: true, spark: true}
+  - title: Results
+    type: table
+    source: logs
+    query: '*'
+    columns:
+      - {field: right, title: "Right?", format: badge, tones: {Right: good, Wrong: bad, Odd: purple}}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := d.Panels[0]; !p.Compare || !p.Spark {
+		t.Errorf("compare/spark lost: %+v", p)
+	}
+	tones := d.Panels[1].Columns[0].Tones
+	if tones["Right"] != "good" || tones["Wrong"] != "bad" || tones["Odd"] != "purple" {
+		t.Errorf("tones = %v", tones)
+	}
+	b, _ := json.Marshal(d.Panels[1].Columns[0])
+	if !strings.Contains(string(b), `"tones":{`) {
+		t.Errorf("tones not sent to the page: %s", b)
+	}
+	// Left out, they cost nothing in the JSON.
+	plain, err := Parse([]byte("id: p\ntitle: P\npanels: [{title: x, query: up, type: stat}]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ = json.Marshal(plain.Panels[0])
+	for _, f := range []string{"compare", "spark", "tones"} {
+		if strings.Contains(string(b), f) {
+			t.Errorf("%s in %s", f, b)
+		}
+	}
+}

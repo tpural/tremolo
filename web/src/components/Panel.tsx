@@ -11,6 +11,8 @@ import { refreshFor, RefreshContext, useRefresh } from "../lib/refresh";
 import { step } from "../lib/time";
 import { useSeen } from "../lib/visible";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { HelpPopover } from "./HelpPopover";
+import { ChangeNote, Sparkline } from "./StatExtras";
 import { inkFor, StatusIcon, type Level } from "./Status";
 import { ExpandedContext, ThemeContext } from "./theme";
 import { Narrower } from "./ui";
@@ -59,7 +61,7 @@ export function Panel({ dashboard = "", panel, vars, rangeSeconds }: Props) {
   );
 }
 
-/** Framed is a panel's box: its title, a line of help, a button to fill the screen with it, and what it shows. */
+/** Framed is a panel's box: its title, its help behind a (?) button, a button to fill the screen with it, and what it shows. */
 function Framed({
   dashboard = "",
   panel,
@@ -137,10 +139,11 @@ function Framed({
         aria-label={expanded ? panel.title || "Panel" : undefined}
       >
         {panel.title && (
-          <div className={`flex items-start gap-2 ${panel.help ? "" : "mb-2"}`}>
+          <div className={`flex items-start gap-2 ${panel.help && expanded ? "" : "mb-2"}`}>
             <h3 className={`min-w-0 flex-1 truncate font-medium text-fg ${expanded ? "text-base" : "text-sm"}`} title={query}>
               {panel.title}
             </h3>
+            {panel.help && !expanded && <HelpPopover text={panel.help} label={panel.title} />}
             {logsTo && !expanded && (
               <Link
                 to={logsTo}
@@ -165,7 +168,8 @@ function Framed({
             </button>
           </div>
         )}
-        {panel.help && <Help text={panel.help} full={expanded} />}
+        {/* Behind the (?) button on the dashboard; written out when the panel fills the screen, or has no title to sit by. */}
+        {panel.help && (expanded || !panel.title) && <Help text={panel.help} full={expanded} />}
         <ExpandedContext.Provider value={expanded}>
           <ErrorBoundary what={panel.title ? `“${panel.title}”` : "This panel"} reset={query}>
           {!seen ? (
@@ -178,7 +182,7 @@ function Framed({
               {fromLogs && panel.type === "stat" && <LogStats {...props} />}
               {fromLogs && panel.type === "table" && <LogTable {...props} />}
               {!fromLogs && panel.type === "timeseries" && <TimeSeriesPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
-              {!fromLogs && panel.type === "stat" && <StatPanel panel={panel} query={query} />}
+              {!fromLogs && panel.type === "stat" && <StatPanel panel={panel} query={query} rangeSeconds={rangeSeconds} />}
               {!fromLogs && panel.type === "table" && <TablePanel panel={panel} query={query} />}
               {panel.type === "logs" && <LogsPanel query={query} rangeSeconds={rangeSeconds} link={panel.link} empty={panel.empty} />}
               {panel.type === "live" && <LivePanel dashboard={dashboard} panel={panel} vars={vars} />}
@@ -304,7 +308,7 @@ function Crossed({ v, panel, className }: { v: number; panel: PanelSpec; classNa
   return <StatusIcon level={level} className={className} label={`At or above ${formatValue(limit, panel.unit)}`} />;
 }
 
-function StatPanel({ panel, query }: { panel: PanelSpec; query: string }) {
+function StatPanel({ panel, query, rangeSeconds }: { panel: PanelSpec; query: string; rangeSeconds: number }) {
   const refresh = useRefresh();
   const scope = usePanelScope();
   const q = useQuery({
@@ -313,6 +317,26 @@ function StatPanel({ panel, query }: { panel: PanelSpec; query: string }) {
     refetchInterval: refresh,
     placeholderData: (prev) => prev,
   });
+  // The same query at the start of the range: over $__range, the period just before it.
+  const before = useQuery({
+    queryKey: ["instant-before", query, rangeSeconds],
+    queryFn: ({ signal }) => api.instant(query, Math.floor(Date.now() / 1000) - rangeSeconds, signal, scope),
+    enabled: !!panel.compare,
+    refetchInterval: refresh ? Math.max(refresh, 60_000) : false,
+    placeholderData: (prev) => prev,
+  });
+  const st = step(rangeSeconds);
+  const spark = useQuery({
+    queryKey: ["range", query, rangeSeconds],
+    queryFn: ({ signal }) => {
+      const end = Math.floor(Date.now() / 1000 / st) * st;
+      return api.range(query, end - rangeSeconds, end, st, signal, scope);
+    },
+    enabled: !!panel.spark,
+    refetchInterval: refresh,
+    placeholderData: (prev) => prev,
+  });
+  const key = (m: Record<string, string>) => JSON.stringify(Object.entries(m).sort());
   if (q.error) return <Problem error={q.error} />;
   if (!q.data) return <div className="h-12 animate-pulse rounded-lg bg-panel-2" />;
   if (!q.data.length) return <p className="text-3xl font-semibold text-muted">–</p>;
@@ -327,6 +351,21 @@ function StatPanel({ panel, query }: { panel: PanelSpec; query: string }) {
               {formatValue(v, panel.unit)}
             </p>
             {q.data.length > 1 && <p className="text-xs text-muted">{legend(panel.legend, s.metric)}</p>}
+            {panel.compare && (
+              <ChangeNote
+                now={v}
+                before={before.data ? Number(before.data.find((b) => key(b.metric) === key(s.metric))?.value[1] ?? 0) : undefined}
+                unit={panel.unit}
+                rangeSeconds={rangeSeconds}
+                ago
+              />
+            )}
+            {panel.spark && (
+              <Sparkline
+                values={(spark.data?.find((r) => key(r.metric) === key(s.metric))?.values ?? []).map(([, x]) => Number(x))}
+                label={`${panel.title || "Value"} over the range`}
+              />
+            )}
           </div>
         );
       })}
