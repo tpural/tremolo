@@ -38,6 +38,7 @@ import {
   type TestRun,
 } from "../lib/api";
 import { ago, duration } from "../lib/format";
+import { StateStrip } from "../components/StateStrip";
 import { labelLink, ruleLink } from "../lib/objectLinks";
 import { useAlerts, useMe, useOpenInvestigations } from "../lib/hooks";
 import { btn, button, card, EmptyState, ErrorNote, field, fieldSm, message, PageHeader, SectionHeader, seg, skeleton } from "../components/ui";
@@ -712,12 +713,13 @@ export function when(iso: string, now = new Date()) {
   return t.toDateString() === now.toDateString() ? t.toLocaleTimeString() : t.toLocaleString();
 }
 
-/** Timeline lists what happened to an alert, newest last, with a box for notes. */
-function Timeline({ alert: a, canNote }: { alert: Alert; canNote: boolean }) {
+/** Timeline shows how an alert went, then lists what happened to it, newest last, with a box for notes. */
+function Timeline({ alert: a, canNote }: { alert: Alert & { resolved?: string }; canNote: boolean }) {
   const [text, setText] = useState("");
   const note = useTriage(() => api.note(a.id, text));
   return (
     <div className="w-full space-y-2 pl-7">
+      <StateStrip alert={a} />
       <ol className="space-y-1 border-l border-line pl-3 text-xs">
         {(a.timeline ?? []).map((e, i) => (
           <li key={i} className={e.kind === "failed" ? "text-bad" : e.kind === "note" ? "" : "text-muted"}>
